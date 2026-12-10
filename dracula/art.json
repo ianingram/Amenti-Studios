@@ -1,6 +1,6 @@
 {
  "work": "dracula",
- "base": "art/",
+ "base": "https://amenti-media.ingram-ian.workers.dev/m/dracula/site/art/",
  "note": "Pictures under the reading (art.js). A scene starts on the cue whose n equals 'from' and lasts until the next; an empty images list ends the pictures. Chapter II pilot, 17 Oct 2026: Midjourney stills by Ian, style-referenced to the Demeter voyage.",
  "episodes": {
   "2": [
