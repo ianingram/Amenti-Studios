@@ -71,7 +71,7 @@
   function loadSounds(ctx) {
     if (loadSounds.done) return; loadSounds.done = true;
     wanted.forEach(function (n) {
-      fetch('https://ianingram.github.io/Amenti-Readings/romeo-and-juliet/sound/' + n + '.mp3')
+      fetch('https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/sound/' + n + '.mp3')
         .then(function (r) { return r.arrayBuffer(); }).then(function (b) { return ctx.decodeAudioData(b); })
         .then(function (buf) { BUFS[n] = buf; })['catch'](function () {});
     });
