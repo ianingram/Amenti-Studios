@@ -31,11 +31,11 @@
   /* ── the City on Christmas Eve ─────────────────────────────────────── */
   .hero{position:relative;height:88vh;min-height:540px;overflow:hidden;
     background:radial-gradient(120% 90% at 70% 105%,#2a1810 0%,#160d0a 45%,#07090c 82%)}
-  .shot{position:absolute;inset:-3%;background:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch01-a-wc-1.jpg') center 46%/cover no-repeat;opacity:0;
+  .shot{position:absolute;inset:-3%;background:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch01-panorama-1.jpg') center 46%/cover no-repeat;opacity:0;
     animation:push 48s ease-in-out infinite alternate, reveal 7s 11s ease-out forwards;
     will-change:transform,opacity}
   /* the same frame again, blurred and drifting: fog, with no second asset */
-  .drift{position:absolute;inset:-6%;background:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch01-a-wc-1.jpg') center 58%/cover no-repeat;
+  .drift{position:absolute;inset:-6%;background:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch01-panorama-1.jpg') center 58%/cover no-repeat;
     opacity:0;filter:blur(14px) saturate(1.1);mix-blend-mode:screen;
     animation:drift 104s linear infinite, driftin 7s 11s ease-out forwards;will-change:transform,opacity}
   @keyframes driftin{to{opacity:.16}}
@@ -408,18 +408,18 @@ Promise.all([
   var O = 'opening/';
   var D = 'https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/';
   var SCENES = [
-    [0.2,  'img', D + 'ch01-a-wc-1.jpg',        'London and Paris · 1775'],
+    [0.2,  'img', D + 'ch01-panorama-1.jpg',        'London and Paris · 1775'],
     [8.4,  'img', D + 'ch03-city-1.jpg',        'London'],
     [16.6, 'img', D + 'ch01-d-1.jpg',           'France'],
-    [24.7, 'img', D + 'ch01-w6-1.jpg',          'A sleeping town'],
+    [24.7, 'img', D + 'ch01-nighttown-1.jpg',          'A sleeping town'],
     [32.9, 'img', D + 'ch01-obest-1.jpg',       'The best of times, the worst of times'],
-    [38.4, 'img', D + 'ch01-h-wc-1.jpg',        'The open road'],
+    [38.4, 'img', D + 'ch01-lastroad-1.jpg',        'The open road'],
     [43.8, 'img', D + 'ch01-olight-1.jpg',      'The season of Light'],
     [49.3, 'img', D + 'ch01-oroad-1.jpg',       'The Dover road'],
     [54.7, 'img', D + 'ch03-shadows-1.jpg',     'The season of Darkness'],
     [60.2, 'img', D + 'ch03-alehouse-1.jpg',    'The ale-house'],
     [65.6, 'img', D + 'ch01-g-1.jpg',           'Stand and deliver: the Lord Mayor on Turnham Green'],
-    [71.1, 'img', D + 'ch01-f-wc-1.jpg',        'The highway'],
+    [71.1, 'img', D + 'ch01-highwaymen-1.jpg',        'The highway'],
     [76.6, 'img', D + 'ch02-kingsname-1.jpg',   'In the King’s name'],
     [82.0, 'img', D + 'ch02-voice-1.jpg',       'A voice in the mist'],
     [87.5, 'img', D + 'ch02-rider-1.jpg',       'Through the mist'],
@@ -427,9 +427,9 @@ Promise.all([
     [98.4, 'img', D + 'ch01-b-1.jpg',           'A king with a large jaw and a queen with a plain face'],
     [109.3,'img', D + 'ch01-d-1.jpg',           'On the throne of France'],
     [114.7,'img', D + 'ch03-window-1.jpg',      'Every one a secret'],
-    [120.2,'img', D + 'ch01-e-wc-1.jpg',        'The spring of hope'],
+    [120.2,'img', D + 'ch01-woods-1.jpg',        'The spring of hope'],
     [125.6,'img', D + 'ch03-churchyard-1.jpg',  'The burial-places'],
-    [131.1,'img', D + 'ch01-owinter-1.jpg',     'The winter of despair'],
+    [131.1,'img', D + 'ch01-winter-1.jpg',     'The winter of despair'],
     [136.6,'img', D + 'ch03-inside-1.jpg',      'The bank passenger'],
     [142.0,'img', D + 'ch03-vaults-1.jpg',      'Tellson’s'],
     [147.5,'img', D + 'ch03-faces-1.jpg',       'The faces'],
