@@ -31,11 +31,11 @@
   /* ── the City on Christmas Eve ─────────────────────────────────────── */
   .hero{position:relative;height:88vh;min-height:540px;overflow:hidden;
     background:radial-gradient(120% 90% at 70% 105%,#2a1810 0%,#160d0a 45%,#07090c 82%)}
-  .shot{position:absolute;inset:-3%;background:url('opening/ch39-1.jpg') center 46%/cover no-repeat;opacity:0;
+  .shot{position:absolute;inset:-3%;background:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch01-obest-1.jpg') center 46%/cover no-repeat;opacity:0;
     animation:push 48s ease-in-out infinite alternate, reveal 7s 11s ease-out forwards;
     will-change:transform,opacity}
   /* the same frame again, blurred and drifting: fog, with no second asset */
-  .drift{position:absolute;inset:-6%;background:url('opening/ch39-1.jpg') center 58%/cover no-repeat;
+  .drift{position:absolute;inset:-6%;background:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch01-obest-1.jpg') center 58%/cover no-repeat;
     opacity:0;filter:blur(14px) saturate(1.1);mix-blend-mode:screen;
     animation:drift 104s linear infinite, driftin 7s 11s ease-out forwards;will-change:transform,opacity}
   @keyframes driftin{to{opacity:.16}}
@@ -399,39 +399,43 @@ Promise.all([
    Each picture starts where its part of the suite starts (seconds into the
    234-second theme): the overture 0:00 (France and England, the Dover mail),
    Recalled to Life 0:34, Soho 1:04, the Revolution 1:34, the Terror 2:08, and
-   Carton's farewell from 2:38 to the end. The storyboard paintings (opening/),
-   one moment from each chapter named; each pushes in slowly. */
+   Carton's farewell from 2:38 to the end. New intro (11 Dec 2026): the oils of Book the First, Ch I–III, from the
+   Media Door, a painter per scene; it grows as the chapters are painted.
+   The old storyboard intro is kept at index-2026-11-15.html. */
 (function () {
   var hero = document.querySelector('.hero'), btn = document.getElementById('snd'), box = document.getElementById('voyage'), cap = document.getElementById('voycap');
   if (!hero || !btn || !box) return;
   var O = 'opening/';
+  var D = 'https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/';
   var SCENES = [
-    [0,   'img', O + 'ch01-1.jpg',       'The Period · 1775'],
-    [9,   'img', O + 'b1-2-hill-0.jpg',  'The Mail'],
-    [18,  'img', O + 'b1-2-rider-0.jpg', 'Recalled to life'],
-    [26,  'img', O + 'b1-4-dover-0.jpg', 'Dover'],
-    [34,  'img', O + 'b1-5-cask-0.jpg',  'The wine-shop'],
-    [42,  'img', O + 'b1-6-garret-1.jpg','The shoemaker'],
-    [50,  'img', O + 'b1-6-hair-1.jpg',  'The golden hair'],
-    [57,  'img', O + 'ch08-1.jpg',       'The Old Bailey'],
-    [64,  'img', O + 'ch12-1.jpg',       'The corner in Soho'],
-    [72,  'img', O + 'ch23-0.jpg',       'One night'],
-    [80,  'img', O + 'ch14-0.jpg',       'Monseigneur in the country'],
-    [87,  'img', O + 'ch26-0.jpg',       'A plea'],
-    [94,  'img', O + 'ch21-0.jpg',       'Knitting'],
-    [102, 'img', O + 'ch27-0.jpg',       'The Bastille'],
-    [111, 'img', O + 'ch28-0.jpg',       'The sea still rises'],
-    [119, 'img', O + 'ch29-0.jpg',       'Fire rises'],
-    [128, 'img', O + 'ch31-0.jpg',       'In secret'],
-    [135, 'img', O + 'ch32-0.jpg',       'The grindstone'],
-    [142, 'img', O + 'ch36-0.jpg',       'Triumph'],
-    [150, 'img', O + 'ch35-0.jpg',       'The wood-sawyer'],
-    [158, 'img', O + 'ch40-0.jpg',       'The substance of the shadow'],
-    [168, 'img', O + 'ch43-0.jpg',       'Fifty-two'],
-    [180, 'img', O + 'ch41-0.jpg',       'Dusk'],
-    [192, 'img', O + 'ch44-0.jpg',       'The knitting done'],
-    [204, 'img', O + 'ch45-0.jpg',       'The footsteps die out for ever'],
-    [218, 'img', O + 'ch39-1.jpg',       'A far, far better thing']
+    [0,  'img', D + 'ch01-obest-1.jpg',     'The best of times · 1775'],
+    [7,  'img', D + 'ch01-b-1.jpg',         'A king with a large jaw'],
+    [14, 'img', D + 'ch01-olight-1.jpg',    'The season of Light'],
+    [21, 'img', D + 'ch01-owinter-1.jpg',   'The winter of despair'],
+    [28, 'img', D + 'ch01-d-1.jpg',         'France'],
+    [34, 'img', D + 'ch02-road-1.jpg',      'The Dover road'],
+    [40, 'img', D + 'ch02-horses-1.jpg',    'Shooter’s Hill'],
+    [46, 'img', D + 'ch02-mist-1.jpg',      'The mist'],
+    [52, 'img', D + 'ch02-kingsname-1.jpg', 'In the King’s name'],
+    [58, 'img', D + 'ch02-voice-1.jpg',     'A voice in the mist'],
+    [64, 'img', D + 'ch02-note-1.jpg',      'Recalled to life'],
+    [70, 'img', D + 'ch02-stillness-1.jpg', 'Stillness'],
+    [76, 'img', D + 'ch03-city-1.jpg',      'A great city by night'],
+    [82, 'img', D + 'ch03-window-1.jpg',    'Every one a secret'],
+    [88, 'img', D + 'ch03-churchyard-1.jpg','The burial-places'],
+    [94, 'img', D + 'ch03-shadows-1.jpg',   'The night shadows'],
+    [101,'img', D + 'ch03-inside-1.jpg',    'The bank passenger'],
+    [108,'img', D + 'ch03-vaults-1.jpg',    'Tellson’s'],
+    [115,'img', D + 'ch03-faces-1.jpg',     'The faces'],
+    [122,'img', D + 'ch03-rain-1.jpg',      'Mist and rain'],
+    [128,'img', D + 'ch03-buried-1.jpg',    'Buried how long?'],
+    [136,'img', D + 'ch03-dig-1.jpg',       'Dig, dig, dig'],
+    [143,'img', D + 'ch02-descent-1.jpg',   'Down into the mist'],
+    [150,'img', D + 'ch02-alone-1.jpg',     'Alone'],
+    [158,'img', D + 'ch03-sleepers-1.jpg',  'The long night'],
+    [168,'img', D + 'ch01-oheaven-1.jpg',   'Direct to Heaven'],
+    [180,'img', D + 'ch03-daylight-1.jpg',  'Daylight'],
+    [194,'img', D + 'ch03-sunrise-1.jpg',   'Gracious Creator of day']
   ];
   var els = SCENES.map(function (sc) {
     var el;
