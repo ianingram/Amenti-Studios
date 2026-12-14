@@ -126,6 +126,13 @@
   .as{font-size:10px;letter-spacing:.22em;color:#7d8d95;text-transform:uppercase;margin:3px 0 2px}
   .actor{font-size:16px;color:var(--gold)}
   .dialect{font-size:13px;color:var(--mist);margin-top:3px}
+  .vols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:10px}
+  .vcov{position:relative;aspect-ratio:16/9;background:#111 center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 16px;text-decoration:none;border:1px solid var(--rule);overflow:hidden}
+  .vcov::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(7,9,12,.9),rgba(7,9,12,.15) 70%)}
+  .vcov span{position:relative}.vcov:hover{border-color:rgba(227,181,90,.55)}
+  .vb{font-size:10px;letter-spacing:.32em;color:var(--mist);text-transform:uppercase}
+  .vn{font-family:var(--serif);font-size:24px;color:#fff;margin:3px 0 2px}
+  .vc{font-size:10px;letter-spacing:.24em;color:var(--gold);text-transform:uppercase}
   .chapters{border:1px solid var(--rule)}
   .ch{display:flex;gap:14px;align-items:baseline;padding:12px 16px;border-bottom:1px solid var(--rule);
     font-size:14px;background:#090c10}
@@ -192,6 +199,9 @@
 </div>
 
 <div class="wrap">
+  <div class="band">The Books</div>
+  <div class="vols"><a class="vcov" href="part-1/" style="background-image:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch06-stars-1.jpg')"><span class="vb">Book the First</span><span class="vn">Recalled to Life</span><span class="vc">Chapters I&ndash;VI</span></a><a class="vcov" href="part-2/" style="background-image:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch12-storm-1.jpg')"><span class="vb">Book the Second</span><span class="vn">The Golden Thread</span><span class="vc">Chapters I&ndash;XXIV</span></a><a class="vcov" href="part-3/" style="background-image:url('https://amenti-media.ingram-ian.workers.dev/m/a-tale-of-two-cities/site/art/ch40-bastille1767-1.jpg')"><span class="vb">Book the Third</span><span class="vn">The Track of a Storm</span><span class="vc">Chapters I&ndash;XV</span></a></div>
+
   <div class="band">The Company</div>
   <div class="sub" id="company-sub">&hellip;</div>
   <div class="company" id="company"></div>
