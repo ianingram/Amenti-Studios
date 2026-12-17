@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Duel · Mercutio and Tybalt · Amenti Studios</title>
+<!--
+  Amenti-Studios/romeo-and-juliet/fencing/index.html · 2026-12-17 · PROTOTYPE
+  ===========================================================================
+  One duel from the play, fenced by its own rules.
+
+  Mercutio tells us how Tybalt fights (II.4): "He fights as you sing prick-song,
+  keeps time, distance, and proportion. He rests his minim rest, one, two, and
+  the third in your bosom." So Tybalt fences to a count of three:
+     ONE   he moves his blade (a cavazione, or a step into measure) — the tempo:
+           a thrust now lands (Capo Ferro: strike in the tempo of his motion)
+     TWO   he rests, set in guard — a thrust now is parried, and he answers
+     THREE his passado — high hand (seconda) = an imbroccata from above,
+           low hand (terza) = a stoccata from below. Parry the line, then riposte.
+  Step back out of measure and his passado falls short; strike as he recovers.
+  Thrust into his passado and you both are touched (an incontro).
+  First to three touches. The Prince's peace ends it, as in the play — or not.
+
+  Sources: Agrippa, Trattato di scientia d'arme (Rome 1553) — the four guards;
+  Saviolo, His Practise in Two Bookes (London 1595) — stoccata, imbroccata,
+  punta riversa, the terms Mercutio mocks; Capo Ferro, Gran Simulacro (Siena 1610)
+  — measure and tempo.
+
+  Media: the painting and every sound come from the Media Door. Voices are the
+  production's own cast takes (Casanova as Mercutio, Caravaggio as Tybalt,
+  Romulus as Romeo); the steel is the v3 strikes, whips and scrapes.
+  The fencers are drawn shadows for now — the finished game paints them in the
+  treatises' own guards.
+  ===========================================================================
+-->
+<style>
+  :root { --gold:#d9b46a; --ink:#f3e9d6; --dim:rgba(243,233,214,.62); }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#0d0a08; color:var(--ink); font-family:Georgia,'Times New Roman',serif; overflow:hidden; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .hud { position:fixed; left:0; right:0; top:0; background:linear-gradient(rgba(10,7,5,.62),rgba(10,7,5,0)); padding-bottom:34px !important; display:flex; justify-content:space-between; align-items:flex-start; padding:14px 18px; pointer-events:none; }
+  .side { font-size:15px; letter-spacing:.06em; text-shadow:0 1px 3px #000; }
+  .side b { display:block; font-weight:normal; color:var(--gold); font-size:13px; text-transform:uppercase; letter-spacing:.18em; margin-bottom:4px; }
+  .pips span { display:inline-block; width:11px; height:11px; border-radius:50%; border:1.5px solid var(--gold); margin-right:5px; }
+  .pips span.on { background:var(--gold); }
+  .side.r { text-align:right; } .side.r .pips span { margin:0 0 0 5px; }
+  .count { text-align:center; }
+  .beats { display:flex; gap:18px; justify-content:center; }
+  .beat { width:58px; text-align:center; font-size:13px; letter-spacing:.12em; color:var(--dim); text-shadow:0 1px 3px #000; transition:color .08s; }
+  .beat i { display:block; margin:0 auto 4px; width:14px; height:14px; border-radius:50%; border:1.5px solid rgba(217,180,106,.6); transition:all .08s; }
+  .beat.on { color:#fff; } .beat.on i { background:var(--gold); border-color:var(--gold); box-shadow:0 0 12px var(--gold); }
+  .beat.three.on i { background:#e5704f; border-color:#e5704f; box-shadow:0 0 14px #e5704f; }
+  .legend { margin-top:6px; font-size:12px; color:var(--dim); text-shadow:0 1px 3px #000; letter-spacing:.03em; }
+  .cap { position:fixed; left:50%; top:20%; transform:translateX(-50%); text-align:center; pointer-events:none; width:min(760px,92vw); }
+  .cap .w { font-size:clamp(30px,5vw,54px); font-style:italic; color:#fff; text-shadow:0 2px 14px rgba(0,0,0,.85); opacity:0; transition:opacity .2s; }
+  .cap .s { margin-top:6px; font-size:clamp(14px,1.6vw,17px); color:var(--ink); text-shadow:0 1px 6px #000; opacity:0; transition:opacity .2s; line-height:1.45; }
+  .cap.show .w, .cap.show .s { opacity:1; }
+  .line { position:fixed; left:50%; bottom:118px; transform:translateX(-50%); width:min(820px,92vw); text-align:center; font-size:clamp(16px,2vw,22px); font-style:italic; text-shadow:0 1px 8px #000,0 0 2px #000; opacity:0; transition:opacity .3s; pointer-events:none; }
+  .line.show { opacity:1; } .line small { display:block; font-style:normal; font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--gold); margin-bottom:4px; }
+  .pad { position:fixed; left:0; right:0; bottom:16px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; padding:0 10px; }
+  .pad button, .btn { font-family:inherit; font-size:14px; color:var(--ink); background:rgba(20,14,10,.72); border:1px solid rgba(217,180,106,.55); border-radius:4px; padding:9px 14px; cursor:pointer; min-width:96px; }
+  .pad button kbd { display:block; font-family:inherit; font-size:11px; color:var(--gold); letter-spacing:.1em; }
+  .pad button:active, .pad button.hit { background:rgba(217,180,106,.35); }
+  .btn.gold { background:var(--gold); color:#1b120a; border-color:var(--gold); font-size:17px; padding:12px 26px; }
+  .school-btn { position:fixed; right:16px; bottom:16px; pointer-events:auto; }
+  .veil { position:fixed; inset:0; background:radial-gradient(ellipse at center, rgba(13,10,8,.55), rgba(13,10,8,.92)); display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  .veil[hidden] { display:none; }
+  .card { max-width:640px; }
+  .card h1 { font-weight:normal; font-size:clamp(32px,5vw,52px); margin:0 0 6px; letter-spacing:.02em; }
+  .card .k { color:var(--gold); letter-spacing:.24em; text-transform:uppercase; font-size:12px; margin-bottom:14px; }
+  .card p { color:var(--ink); line-height:1.6; font-size:16px; }
+  .card blockquote { font-style:italic; font-size:19px; margin:18px 0; line-height:1.5; }
+  .card .small { font-size:13px; color:var(--dim); }
+  .school { text-align:left; max-width:700px; max-height:86vh; overflow:auto; background:rgba(16,12,9,.96); border:1px solid rgba(217,180,106,.4); padding:22px 26px; border-radius:6px; }
+  .school h2 { font-weight:normal; color:var(--gold); margin:0 0 10px; }
+  .school dt { color:var(--gold); margin-top:12px; font-style:italic; }
+  .school dd { margin:3px 0 0; line-height:1.55; font-size:15px; }
+  .skip { position:fixed; right:16px; top:64px; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div class="hud">
+  <div class="side"><b>Mercutio · you</b><div class="pips" id="pm"></div></div>
+  <div class="count">
+    <div class="beats"><div class="beat" id="b1"><i></i>one</div><div class="beat" id="b2"><i></i>two</div><div class="beat three" id="b3"><i></i>three</div></div>
+    <div class="legend">one: he moves — strike &nbsp;·&nbsp; two: he rests — wait &nbsp;·&nbsp; three: his passado — parry the line</div>
+  </div>
+  <div class="side r"><b>Tybalt</b><div class="pips" id="pt"></div></div>
+</div>
+
+<div class="cap" id="cap"><div class="w" id="capw"></div><div class="s" id="caps"></div></div>
+<div class="line" id="line"><small id="who"></small><span id="said"></span></div>
+
+<div class="pad" id="pad">
+  <button data-k="back"><kbd>← / A</kbd>Step back</button>
+  <button data-k="high"><kbd>↑ / W</kbd>Parry high</button>
+  <button data-k="thrust"><kbd>Space</kbd>Thrust</button>
+  <button data-k="low"><kbd>↓ / S</kbd>Parry low</button>
+  <button data-k="in"><kbd>→ / D</kbd>Step in</button>
+</div>
+<button class="btn school-btn" id="schoolBtn">The school</button>
+<button class="btn skip" id="skip" hidden>Skip ›</button>
+
+<div class="veil" id="title">
+  <div class="card">
+    <div class="k">Amenti Studios · Romeo and Juliet · Act III, Scene 1</div>
+    <h1>Mercutio and Tybalt</h1>
+    <p>A public place in Verona, the day hot and the Capulets abroad. You are Mercutio. Tybalt fences by the book, to a count of three. Read his hand, keep your distance, strike in his tempo.</p>
+    <p class="small">↑ ↓ parry high or low &nbsp;·&nbsp; Space thrust &nbsp;·&nbsp; ← → step back or in &nbsp;·&nbsp; first to three touches</p>
+    <p><button class="btn gold" id="go">Draw</button></p>
+    <p class="small">Prototype · sound on</p>
+  </div>
+</div>
+
+<div class="veil" id="end" hidden>
+  <div class="card">
+    <div class="k" id="endk"></div>
+    <h1 id="endh"></h1>
+    <blockquote id="endq"></blockquote>
+    <p id="endp"></p>
+    <p><button class="btn gold" id="again">Fence again</button></p>
+  </div>
+</div>
+
+<div class="veil" id="schoolv" hidden>
+  <div class="school">
+    <h2>The school</h2>
+    <p><i>“He fights as you sing prick-song, keeps time, distance, and proportion. He rests his minim rest, one, two, and the third in your bosom.”</i> — Mercutio on Tybalt, II.4</p>
+    <dl>
+      <dt>The guards — high and low</dt>
+      <dd>Camillo Agrippa (Rome, 1553) numbered the rapier's guards prima to quarta. Tybalt holds two of them: seconda, the hand high at the shoulder, and terza, the hand low by the waist. Where his hand is, his thrust will come from.</dd>
+      <dt>Stoccata and imbroccata</dt>
+      <dd>From the low guard, a thrust that rises: the <i>stoccata</i> (“Alla stoccata carries it away”). From the high guard, a thrust that falls over the hand: the <i>imbroccata</i>. Vincentio Saviolo taught both in London as Shakespeare wrote; his <i>Practise</i> (1595) gives the terms Mercutio mocks — stoccata, imbroccata, punta riversa.</dd>
+      <dt>The passado</dt>
+      <dd>A thrust carried by a passing step of the back foot. Tybalt's comes on the third beat.</dd>
+      <dt>Tempo</dt>
+      <dd>Ridolfo Capo Ferro (Siena, 1610): every movement of the enemy is a tempo, and the sure time to strike is while he makes it. When Tybalt changes his guard or steps into measure on the first beat, thrust.</dd>
+      <dt>Measure</dt>
+      <dd>The distance at which a thrust can land. Step back out of measure and his passado falls short; strike as he recovers.</dd>
+      <dt>Parata e risposta</dt>
+      <dd>Parry the line he attacks — high against high, low against low — and answer at once with your riposte.</dd>
+      <dt>Incontro</dt>
+      <dd>Thrust into his attack and you are both touched. The masters warned against it; so does this game.</dd>
+      <dt>The hay</dt>
+      <dd>Mercutio's “the hay!” is the Italian <i>hai</i> — “you have it” — called when a thrust lands.</dd>
+    </dl>
+    <p class="small">Prototype. The fencers are drawn shadows; the finished game would paint them in the treatises' own guards and dress, scene by scene, and carry on into The Three Musketeers.</p>
+    <p><button class="btn" id="schoolClose">Back to the duel</button></p>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+var DOOR = 'https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/';
+var ART = DOOR + 'art/ep01-piazza-morning-1.jpg';
+var S = DOOR + 'sound/';
+var FILES = {
+  clash: ['rj-game-clash-0-v1', 'rj-game-clash-1-v1', 'rj-game-clash-2-v1'],
+  parry: ['rj-game-parry-0-v1', 'rj-game-parry-1-v1', 'rj-game-parry-2-v1'],
+  beat: ['rj-game-beat-0-v1', 'rj-game-beat-1-v1', 'rj-game-beat-2-v1'],
+  fast: ['rj-game-whip-fast-0-v1', 'rj-game-whip-fast-1-v1', 'rj-game-whip-fast-2-v1'],
+  slow: ['rj-game-whip-slow-0-v1', 'rj-game-whip-slow-1-v1', 'rj-game-whip-slow-2-v1'],
+  bind: ['rj-game-bind-v1'], thrust: ['rj-game-thrust-v1'],
+  drawA: ['rj-sword-draw-a-v1'], drawB: ['rj-sword-draw-b-v1'],
+  bed: ['verona'],
+  pricksong: ['rj-game-mercutio-pricksong-v1'], hay: ['rj-game-mercutio-passado-hay-v1'],
+  walk: ['rj-game-mercutio-walk-v1'], what: ['rj-game-tybalt-what-v1'], forYou: ['rj-ep12-tybalt-36-v1'],
+  passado: ['rj-game-mercutio-passado-v1'], hold: ['rj-game-romeo-hold-v1'], hurt: ['rj-game-mercutio-hurt-v1']
+};
+/* where each whip's swish peaks, so it lands on the impact */
+var PEAK = { 'rj-game-whip-fast-0-v1': .217, 'rj-game-whip-fast-1-v1': .118, 'rj-game-whip-fast-2-v1': .194, 'rj-game-thrust-v1': .121,
+             'rj-game-whip-slow-0-v1': .372, 'rj-game-whip-slow-1-v1': .179, 'rj-game-whip-slow-2-v1': .212 };
+
+/* ── sound ─────────────────────────────────────────────────────────────── */
+var ctx = null, BUF = {}, master = null, bedGain = null;
+function loadAll() {
+  Object.keys(FILES).forEach(function (k) {
+    FILES[k].forEach(function (n) {
+      fetch(S + n + '.mp3').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); })
+        .then(function (b) { return ctx.decodeAudioData(b); })
+        .then(function (buf) { BUF[n] = buf; if (k === 'bed') startBed(); })['catch'](function () {});
+    });
+  });
+}
+function play(kind, gain, delay, rate) {
+  if (!ctx) return 0;
+  var list = FILES[kind], n = list[Math.floor(Math.random() * list.length)], buf = BUF[n];
+  if (!buf) return 0;
+  var src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf; src.playbackRate.value = rate || 1; g.gain.value = gain == null ? 1 : gain;
+  src.connect(g); g.connect(master);
+  var when = ctx.currentTime + Math.max(0, (delay || 0) - (PEAK[n] || 0) / (rate || 1));
+  src.start(when);
+  return buf.duration / (rate || 1);
+}
+function startBed() {
+  var buf = BUF.verona; if (!buf || bedGain) return;
+  var src = ctx.createBufferSource(); bedGain = ctx.createGain();
+  src.buffer = buf; src.loop = true; bedGain.gain.value = 0.0001;
+  src.connect(bedGain); bedGain.connect(master); src.start();
+  bedGain.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + 3);
+}
+function dur(kind) { var b = BUF[FILES[kind][0]]; return b ? b.duration : 0; }
+
+/* ── the stage ─────────────────────────────────────────────────────────── */
+var cv = document.getElementById('cv'), g = cv.getContext('2d'); window.__g = g;
+var lay = document.createElement('canvas'), W = 0, Ht = 0, DPR = 1, art = new Image(), artOK = false;
+art.crossOrigin = 'anonymous'; art.onload = function () { artOK = true; }; art.src = ART;
+function size() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; Ht = innerHeight; cv.width = lay.width = W * DPR; cv.height = lay.height = Ht * DPR; }
+size(); addEventListener('resize', size);
+
+/* poses, in units of the man's height; x forward, y up; arm angles from the forward horizontal */
+var P = {
+  rest:      { fx: .10, bx: -.10, hy: .53, hx: 0,    ln: .02,  sa: -1.25, sf: -1.05, bl: -2.35, da: -1.45, df: -1.3, db: -1.6 },
+  low:       { fx: .24, bx: -.20, hy: .47, hx: -.02, ln: .10,  sa: -.80,  sf: -.20,  bl: .14,   da: .25,   df: .95,  db: 1.25 },
+  high:      { fx: .24, bx: -.20, hy: .47, hx: -.02, ln: .10,  sa: .35,   sf: .15,   bl: -.12,  da: -.15,  df: .55,  db: .9 },
+  lungeLow:  { fx: .62, bx: -.30, hy: .37, hx: .20,  ln: .38,  sa: -.08,  sf: -.02,  bl: -.14,  da: -.70,  df: -1.0, db: -.6 },
+  lungeHigh: { fx: .62, bx: -.30, hy: .37, hx: .20,  ln: .38,  sa: .45,   sf: .25,   bl: -.05,  da: -.70,  df: -1.0, db: -.6 },
+  parryHigh: { fx: .22, bx: -.22, hy: .46, hx: -.05, ln: .02,  sa: .25,   sf: .90,   bl: 1.25,  da: .3,    df: .9,   db: 1.2 },
+  parryLow:  { fx: .22, bx: -.22, hy: .44, hx: -.05, ln: .06,  sa: -.90,  sf: -.50,  bl: -.90,  da: .35,   df: 1.0,  db: 1.3 },
+  struck:    { fx: .18, bx: -.28, hy: .48, hx: -.12, ln: -.28, sa: -.30,  sf: -.60,  bl: -.95,  da: .60,   df: 1.1,  db: 1.5 }
+};
+var KEYS = Object.keys(P.rest);
+function Fencer(name, facing, x, tint, plume, cloak) {
+  this.name = name; this.f = facing; this.x = x; this.tint = tint; this.plume = plume; this.cloak = cloak;
+  this.pose = clone(P.rest); this.from = clone(P.rest); this.to = clone(P.rest); this.t0 = 0; this.d = 1;
+  this.mx = x; this.mx0 = x; this.mx1 = x; this.mt0 = 0; this.md = 1; this.drawn = false;
+}
+function clone(o) { var r = {}; for (var k in o) r[k] = o[k]; return r; }
+function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); }
+Fencer.prototype.go = function (name, d, now) { this.from = clone(this.pose); this.to = clone(P[name]); this.t0 = now; this.d = d; this.at = name; };
+Fencer.prototype.move = function (x, d, now) { this.mx0 = this.mx; this.mx1 = x; this.mt0 = now; this.md = d; this.x = x; };
+Fencer.prototype.tick = function (now) {
+  var e = ease((now - this.t0) / this.d);
+  for (var i = 0; i < KEYS.length; i++) { var k = KEYS[i]; this.pose[k] = this.from[k] + (this.to[k] - this.from[k]) * e; }
+  this.mx = this.mx0 + (this.mx1 - this.mx0) * ease((now - this.mt0) / this.md);
+};
+
+var M = new Fencer('Mercutio', 1, -0.95, [30, 33, 50], true, false);
+var T = new Fencer('Tybalt', -1, 0.95, [52, 22, 20], false, true);
+var camX = 0, H = 300, GY = 0, sparks = [];
+
+function limb(ax, ay, bx, by, L, fwd) {          /* two-bone leg: the knee bends forward */
+  var dx = bx - ax, dy = by - ay, d = Math.min(Math.hypot(dx, dy), 2 * L - 1e-4);
+  var h = Math.sqrt(Math.max(0, L * L - d * d / 4)), mx = ax + dx / 2, my = ay + dy / 2;
+  var nx = -dy / (Math.hypot(dx, dy) || 1), ny = dx / (Math.hypot(dx, dy) || 1);
+  if (nx * fwd < 0) { nx = -nx; ny = -ny; }
+  return { x: mx + nx * h, y: my + ny * h };
+}
+function drawFencer(F) {
+  var g = window.__g;
+  var p = F.pose, f = F.f, X0 = W / 2 + (F.mx - camX) * H;
+  function X(x) { return X0 + f * x * H; } function Y(y) { return GY - y * H; }
+  var hip = { x: p.hx, y: p.hy }, L = .28;
+  var sh = { x: hip.x + Math.sin(p.ln) * .31, y: hip.y + Math.cos(p.ln) * .31 };
+  var head = { x: sh.x + Math.sin(p.ln) * .1, y: sh.y + Math.cos(p.ln) * .1 };
+  var ff = { x: p.fx, y: 0 }, bf = { x: p.bx, y: 0 };
+  var kf = limb(hip.x, hip.y, ff.x, ff.y, L, 1), kb = limb(hip.x, hip.y, bf.x, bf.y, L, 1);
+  var el = { x: sh.x + Math.cos(p.sa) * .16, y: sh.y + Math.sin(p.sa) * .16 };
+  var hd = { x: el.x + Math.cos(p.sf) * .15, y: el.y + Math.sin(p.sf) * .15 };
+  var tip = { x: hd.x + Math.cos(p.bl) * .62, y: hd.y + Math.sin(p.bl) * .62 };
+  var sh2 = { x: sh.x - .03, y: sh.y - .01 };
+  var de = { x: sh2.x + Math.cos(p.da) * .16, y: sh2.y + Math.sin(p.da) * .16 };
+  var dh = { x: de.x + Math.cos(p.df) * .14, y: de.y + Math.sin(p.df) * .14 };
+  var dt = { x: dh.x + Math.cos(p.db) * .2, y: dh.y + Math.sin(p.db) * .2 };
+  F.tip = { x: X(tip.x), y: Y(tip.y) }; F.chest = { x: X(sh.x - .02), y: Y(sh.y - .12) };
+
+  /* shadow on the cobbles */
+  g.save(); g.fillStyle = 'rgba(10,6,4,.42)'; g.beginPath();
+  g.ellipse(X((p.fx + p.bx) / 2), GY + H * .012, Math.abs(p.fx - p.bx) * H * .75 + H * .12, H * .03, 0, 0, 6.283); g.fill(); g.restore();
+
+  var c = F.tint, body = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')', dark = 'rgb(' + (c[0] * .55 | 0) + ',' + (c[1] * .55 | 0) + ',' + (c[2] * .55 | 0) + ')';
+  var L2 = lay.getContext('2d'); L2.setTransform(DPR, 0, 0, DPR, 0, 0); L2.clearRect(0, 0, W, Ht);
+  var g0 = g; g = L2; g.lineCap = 'round'; g.lineJoin = 'round';
+  function ln(a, b, w, col) { g.strokeStyle = col; g.lineWidth = w * H; g.beginPath(); g.moveTo(X(a.x), Y(a.y)); g.lineTo(X(b.x), Y(b.y)); g.stroke(); }
+  /* the far side: back leg, dagger arm, cloak */
+  ln(hip, kb, .074, dark); ln(kb, bf, .054, dark);
+  g.fillStyle = dark; g.beginPath(); g.ellipse(X(bf.x + .03), Y(.012), .045 * H, .016 * H, 0, 0, 6.283); g.fill();
+  if (F.cloak) {
+    g.fillStyle = dark; g.beginPath();
+    g.moveTo(X(sh.x - .02), Y(sh.y + .01));
+    g.quadraticCurveTo(X(sh.x - .2 - p.ln * .15), Y(sh.y - .12), X(hip.x - .17 - p.ln * .2), Y(hip.y - .08));
+    g.lineTo(X(hip.x - .04), Y(hip.y + .02)); g.closePath(); g.fill();
+  }
+  ln(sh2, de, .05, dark); ln(de, dh, .04, dark);
+  /* the near side: front leg, trunk hose, doublet, head, sword arm */
+  ln(hip, kf, .078, body); ln(kf, ff, .056, body);
+  g.fillStyle = body; g.beginPath(); g.ellipse(X(ff.x + .03), Y(.012), .048 * H, .017 * H, 0, 0, 6.283); g.fill();
+  g.beginPath(); g.ellipse(X(hip.x), Y(hip.y + .01), .095 * H, .07 * H, -f * p.ln, 0, 6.283); g.fill();          /* trunk hose */
+  var ux = Math.sin(p.ln), uy = Math.cos(p.ln), vx = uy, vy = -ux;                                                  /* along / across the body */
+  function pt(t, w) { return { x: hip.x + ux * t + vx * w, y: hip.y + uy * t + vy * w }; }
+  var poly = [pt(.02, .075), pt(.2, .1), pt(.31, .085), pt(.31, -.07), pt(.2, -.085), pt(.03, -.06), pt(-.03, .02)];   /* doublet, peascod in front */
+  g.beginPath(); g.moveTo(X(poly[0].x), Y(poly[0].y));
+  for (var i = 1; i < poly.length; i++) g.lineTo(X(poly[i].x), Y(poly[i].y)); g.closePath(); g.fill();
+  g.beginPath(); g.ellipse(X(sh.x + ux * .015), Y(sh.y + uy * .015), .05 * H, .022 * H, -f * p.ln, 0, 6.283); g.fill();  /* the collar */
+  g.beginPath(); g.arc(X(head.x), Y(head.y), .056 * H, 0, 6.283); g.fill();                                       /* head */
+  g.beginPath(); g.ellipse(X(head.x - .005), Y(head.y + .045), .075 * H, .022 * H, f * -.12, 0, 6.283); g.fill();  /* flat cap */
+  if (F.plume) {
+    g.strokeStyle = body; g.lineWidth = .016 * H; g.beginPath();
+    g.moveTo(X(head.x - .03), Y(head.y + .06));
+    g.quadraticCurveTo(X(head.x - .14), Y(head.y + .16), X(head.x - .2), Y(head.y + .07)); g.stroke();
+  }
+  ln(sh, el, .054, body); ln(el, hd, .042, body);
+  g = g0;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);                                    /* one rim of sunlight round the whole shadow */
+  g.shadowColor = 'rgba(255,212,150,.55)'; g.shadowBlur = H * .035 * DPR; g.drawImage(lay, 0, 0); g.restore();
+  /* steel: the dagger, then the rapier with its quillons and knuckle-bow */
+  g.save(); g.lineCap = 'round';
+  g.strokeStyle = 'rgba(205,205,212,.7)'; g.lineWidth = Math.max(1, .005 * H);
+  g.beginPath(); g.moveTo(X(dh.x), Y(dh.y)); g.lineTo(X(dt.x), Y(dt.y)); g.stroke();
+  if (F.drawn || p.bl > -2) {
+    var gx = -Math.sin(p.bl) * .045, gy = Math.cos(p.bl) * .045;
+    g.strokeStyle = '#2a211b'; g.lineWidth = Math.max(1.4, .011 * H);
+    g.beginPath(); g.moveTo(X(hd.x + gx), Y(hd.y + gy)); g.lineTo(X(hd.x - gx), Y(hd.y - gy)); g.stroke();
+    g.beginPath(); g.arc(X(hd.x - Math.cos(p.bl) * .01), Y(hd.y - Math.sin(p.bl) * .01), .03 * H, 0, 6.283); g.stroke();
+    var grad = g.createLinearGradient(X(hd.x), Y(hd.y), X(tip.x), Y(tip.y));
+    grad.addColorStop(0, 'rgba(235,236,242,.95)'); grad.addColorStop(1, 'rgba(255,250,235,.75)');
+    g.strokeStyle = grad; g.lineWidth = Math.max(1.1, .006 * H);
+    g.beginPath(); g.moveTo(X(hd.x), Y(hd.y)); g.lineTo(X(tip.x), Y(tip.y)); g.stroke();
+  }
+  g.restore();
+}
+function star(x, y, r, a) {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  var gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, 'rgba(255,248,226,' + a + ')'); gr.addColorStop(.3, 'rgba(255,214,150,' + a * .55 + ')'); gr.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.restore();
+}
+function spark(x, y, big) { sparks.push({ x: x, y: y, t: now(), big: big }); }
+
+function render(t) {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  H = Math.min(Ht * .46, W * .24); GY = Ht * .87;
+  g.fillStyle = '#16110c'; g.fillRect(0, 0, W, Ht);
+  if (artOK) {
+    var c = Math.max(W / art.width, Ht / art.height) * 1.06, iw = art.width * c, ih = art.height * c;
+    var px = Math.max(-(iw - W) / 2, Math.min((iw - W) / 2, -camX * H * .08));     /* a little parallax as the fight moves */
+    g.drawImage(art, (W - iw) / 2 + px, (Ht - ih) / 2 - Ht * .02, iw, ih);
+  }
+  var sh = g.createLinearGradient(0, Ht * .55, 0, Ht);                             /* the foreground lies in a building's shade */
+  sh.addColorStop(0, 'rgba(20,13,8,0)'); sh.addColorStop(.55, 'rgba(20,13,8,.5)'); sh.addColorStop(1, 'rgba(14,9,6,.82)');
+  g.fillStyle = sh; g.fillRect(0, 0, W, Ht);
+  var vg = g.createRadialGradient(W / 2, Ht * .45, Ht * .3, W / 2, Ht * .5, Math.max(W, Ht) * .8);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(0, 0, W, Ht);
+  M.tick(t); T.tick(t);
+  camX += ((M.mx + T.mx) / 2 - camX) * .06;
+  drawFencer(T); drawFencer(M);
+  for (var i = sparks.length - 1; i >= 0; i--) {
+    var s = sparks[i], a = 1 - (t - s.t) / (s.big ? .5 : .3);
+    if (a <= 0) { sparks.splice(i, 1); continue; }
+    star(s.x, s.y, H * (s.big ? .16 : .08) * (1.2 - a * .3), a);
+  }
+}
+
+/* ── words on screen ───────────────────────────────────────────────────── */
+var capEl = document.getElementById('cap'), capT = 0;
+function caption(w, s, hold) {
+  document.getElementById('capw').textContent = w; document.getElementById('caps').textContent = s || '';
+  capEl.classList.add('show'); clearTimeout(capT); capT = setTimeout(function () { capEl.classList.remove('show'); }, (hold || 1.8) * 1000);
+}
+var lineEl = document.getElementById('line'), lineT = 0;
+function say(who, text, secs) {
+  document.getElementById('who').textContent = who; document.getElementById('said').textContent = text;
+  lineEl.classList.add('show'); clearTimeout(lineT); lineT = setTimeout(function () { lineEl.classList.remove('show'); }, Math.max(1.6, secs) * 1000 + 300);
+}
+function pips() {
+  function row(n) { var h = ''; for (var i = 0; i < 3; i++) h += '<span' + (i < n ? ' class="on"' : '') + '></span>'; return h; }
+  document.getElementById('pm').innerHTML = row(score.m); document.getElementById('pt').innerHTML = row(score.t);
+}
+function beats(k) { for (var i = 1; i <= 3; i++) document.getElementById('b' + i).classList.toggle('on', i === k); }
+
+/* ── the fight ─────────────────────────────────────────────────────────── */
+function now() { return performance.now() / 1000; }
+var barId = 0, state = 'title', score = { m: 0, t: 0 }, B = 1.0, bar = null, timers = [], lesson = 0;
+var player = { parry: null, parryT: -9, thrustT: -9, busy: 0, voidT: -9 };
+function later(fn, s) { timers.push(setTimeout(fn, s * 1000)); }
+function clearLater() { timers.forEach(clearTimeout); timers = []; }
+function gap() { return T.x - M.x; }
+function inMeasure() { return gap() < 1.6; }
+function guardOf(line) { return line === 'high' ? 'high' : 'low'; }
+
+function newBar(t) {
+  barId++; bar = { id: barId, t0: t, B: B, line: T.line || 'low', phase: 'one', I: 0, attack: false, feint: false, open: null, resolved: false };
+  if (!inMeasure()) {                                         /* ONE: he steps into measure — a tempo */
+    T.move(T.x - .55, B * .5, t); bar.move = 'step';
+    play('slow', .12, 0, .7);
+  } else {                                                    /* ONE: he turns his hand — a cavazione, a tempo */
+    var line = Math.random() < .62 ? (bar.line === 'high' ? 'low' : 'high') : bar.line;
+    bar.line = T.line = line; bar.move = 'cavazione';
+    T.go(guardOf(line), B * .4, t); play('slow', .35);
+  }
+  bar.feint = (score.m + score.t) >= 2 && Math.random() < .3;
+  if (lesson < 2) {
+    lesson++;
+    caption(lesson === 1 ? 'One — he moves' : 'Read his hand', lesson === 1 ? 'While his blade is moving, thrust (Space). Or wait, and parry his third beat.' : 'Hand high: his thrust falls from above — parry high (↑). Hand low: parry low (↓).', B * 1.9);
+  }
+}
+function attack(t, delay, line, riposte) {                    /* his passado (or his answer after a parry) */
+  bar.attack = true; bar.aStart = t; bar.line = line; bar.I = t + delay; bar.riposte = riposte;
+  var lunge = line === 'high' ? 'lungeHigh' : 'lungeLow';
+  if (bar.feint && !riposte) {
+    var other = line === 'high' ? 'lungeLow' : 'lungeHigh';
+    T.go(other, delay * .45, t);
+    later(function () { if (bar && !bar.resolved) T.go(lunge, delay * .6, now()); }, delay * .45);
+  } else T.go(lunge, delay, t);
+  T.move(T.x - .25, delay, t);                                  /* the passing step carries him in */
+  play('fast', .9, delay);
+}
+function resolve(t) {
+  bar.resolved = true;
+  var I = bar.I, p = player.parry, hit = false;
+  var voided = gap() > 1.45;
+  if (voided) {
+    play('slow', .4, 0, 1.2);
+    caption('Out of measure', 'His passado falls short. Strike now, as he recovers!', 1.4);
+    bar.open = { kind: 'recovery', until: t + .6 };
+    var id1 = bar.id; later(function () { if (bar && bar.id === id1 && bar.open && bar.open.kind === 'recovery') { bar.open = null; recover(); } }, .62);
+    return;
+  }
+  if (p && p.line === bar.line && p.t > I - .4 && p.t < I + .13) {
+    play('parry', 1); play('bind', .55, .05); spark((M.tip.x + T.tip.x) / 2, (M.tip.y + T.tip.y) / 2, true);
+    caption('Parata!', 'Now — answer him! (Space)', .9);
+    bar.open = { kind: 'riposte', until: t + .7 };
+    var id2 = bar.id; later(function () { if (bar && bar.id === id2 && bar.open && bar.open.kind === 'riposte') { bar.open = null; recover(); } }, .72);
+    return;
+  }
+  if (player.thrustT > bar.aStart) {                                   /* both thrust: incontro */
+    play('thrust', .9); touch('both');
+    return;
+  }
+  touch('t', bar.line);
+}
+function recover() {
+  var t = now(), id = bar.id; T.go(guardOf(bar.line), .4, t); T.move(T.x + .25, .4, t);
+  later(function () { if (bar && bar.id === id) nextBar(); }, .55);
+}
+function touch(who, line) {
+  var t = now(); state = 'touch'; bar.open = null; beats(0);
+  if (who === 'm' || who === 'both') { score.m++; T.go('struck', .25, t); spark(T.chest.x, T.chest.y, true); }
+  if (who === 't' || who === 'both') { score.t++; M.go('struck', .25, t); spark(M.chest.x, M.chest.y, true); }
+  play('beat', .5, 0, .7);
+  if (who === 'm') caption('Hai!', bar.how || 'A touch.', 1.8);
+  else if (who === 't') caption(line === 'high' ? 'Imbroccata!' : 'Stoccata!', line === 'high' ? 'Tybalt fell on you from a high hand. Against a high hand, parry high (↑).' : 'Tybalt rose at you from a low hand. Against a low hand, parry low (↓).', 2.2);
+  else caption('Incontro', 'You thrust into his passado — and both are touched.', 2);
+  pips();
+  later(function () {
+    if (score.m >= 3) return finish(true);
+    if (score.t >= 3) return finish(false);
+    var t2 = now(); B = Math.max(.6, B - .06);
+    M.go('low', .5, t2); M.move(-.95 + camX * 0, .6, t2); T.line = Math.random() < .5 ? 'high' : 'low'; T.go(guardOf(T.line), .5, t2); T.move(M.x + 1.9, .6, t2);
+    later(function () { state = 'fight'; nextBar(); }, 1.0);
+  }, 1.7);
+}
+function nextBar() { if (state !== 'fight') return; newBar(now()); }
+
+function tick() {
+  var t = now();
+  if (state === 'fight' && bar) {
+    var ph = (t - bar.t0) / bar.B;
+    if (!bar.attack) {
+      beats(ph < 1 ? 1 : ph < 2 ? 2 : 3);
+      if (ph >= 2 && gap() > 1.75) newBar(t);                /* still out of measure: he keeps coming */
+      else if (ph >= 2) attack(t, Math.min(.34, .3 * bar.B + .05) + (bar.feint ? .1 : 0), bar.line, false);
+    } else if (!bar.resolved && t >= bar.I + .13) resolve(t);
+  }
+  render(t);
+  requestAnimationFrame(tick);
+}
+
+/* ── the player ────────────────────────────────────────────────────────── */
+function act(k) {
+  var b = document.querySelector('[data-k="' + k + '"]'); if (b) { b.classList.add('hit'); setTimeout(function () { b.classList.remove('hit'); }, 120); }
+  if (state !== 'fight' || !bar) return;
+  var t = now();
+  if (k === 'high' || k === 'low') {
+    if (t - player.parryT < .22) return;
+    player.parry = { line: k, t: t }; player.parryT = t;
+    M.go(k === 'high' ? 'parryHigh' : 'parryLow', .1, t);
+    later(function () { if (state === 'fight') M.go('low', .25, now()); }, .42);
+    if (!bar.attack) play('slow', .15, 0, 1.3);
+    return;
+  }
+  if (k === 'back') { player.voidT = t; M.move(M.x - .55, .22, t); play('slow', .12, 0, 1.4); return; }
+  if (k === 'in') { if (gap() > 1.5) { M.move(M.x + .55, .25, t); } return; }
+  if (k === 'thrust') {
+    if (t - player.thrustT < .35) return;
+    player.thrustT = t;
+    var reach = gap() < 1.6;
+    M.go(Math.random() < .5 ? 'lungeLow' : 'lungeHigh', .14, t); M.move(M.x + .08, .14, t);
+    later(function () { if (state === 'fight') { var t2 = now(); M.go('low', .3, t2); M.move(M.x - .08, .3, t2); } }, .3);
+    play('thrust', .8, .12);
+    if (bar.open && t < bar.open.until) {                                   /* the riposte, or the strike on his recovery */
+      bar.how = bar.open.kind === 'riposte' ? 'Risposta — parry, then answer.' : 'You struck as he recovered from his passado.';
+      bar.open = null; later(function () { touch('m'); }, .14); return;
+    }
+    if (bar.resolved) return;
+    var ph = (t - bar.t0) / bar.B;
+    if (!bar.attack && ph < .5 && (reach || bar.move === 'step')) {         /* ONE: in his tempo */
+      bar.resolved = true; bar.how = bar.move === 'step' ? 'In tempo — as he stepped into measure.' : 'In tempo — while his hand was turning.';
+      later(function () { touch('m'); }, .14); return;
+    }
+    if (!reach) { caption('Out of measure', 'Too far to reach him. Step in (→), or let him come.', 1.2); return; }
+    if (!bar.attack) {                                                       /* TWO: he is set — he parries and answers */
+      play('parry', .9, .1); later(function () { spark(M.tip.x, M.tip.y, false); }, .1);
+      caption('Parried', 'He was set in his guard. Strike on ONE, while he moves.', 1.4);
+      var line = bar.line, id3 = bar.id; later(function () { if (bar && bar.id === id3 && !bar.resolved && state === 'fight') attack(now(), .42, line, true); }, .16);
+    }
+    /* during his passado: recorded; resolve() calls it an incontro */
+  }
+}
+var KEYMAP = { ArrowUp: 'high', KeyW: 'high', ArrowDown: 'low', KeyS: 'low', Space: 'thrust', Enter: 'thrust', KeyJ: 'thrust', ArrowLeft: 'back', KeyA: 'back', ArrowRight: 'in', KeyD: 'in' };
+addEventListener('keydown', function (e) {
+  if (e.code === 'Escape') { if (state === 'intro') skipIntro(); document.getElementById('schoolv').hidden = true; return; }
+  var k = KEYMAP[e.code]; if (!k) return; e.preventDefault(); if (e.repeat) return; act(k);
+});
+[].forEach.call(document.querySelectorAll('#pad button'), function (b) {
+  b.addEventListener('pointerdown', function (e) { e.preventDefault(); act(b.getAttribute('data-k')); });
+});
+
+/* ── the scene: the lesson, the quarrel, the draw ──────────────────────── */
+function wait(s) { return new Promise(function (r) { later(r, s); }); }
+function line(kind, who, text, fallback) { var d = play(kind, 1.2) || fallback; say(who, text, d); return wait(d + .35); }
+function intro() {
+  state = 'intro'; document.getElementById('skip').hidden = false;
+  var lessonBeat = 0, tick3 = setInterval(function () { if (state !== 'intro') { clearInterval(tick3); return; } lessonBeat = lessonBeat % 3 + 1; beats(lessonBeat); }, 700);
+  timers.push(tick3);
+  wait(1.2)
+    .then(function () { return line('pricksong', 'Mercutio, of Tybalt · II.4', 'He fights as you sing prick-song, keeps time, distance, and proportion. He rests his minim rest, one, two, and the third in your bosom.', 9.9); })
+    .then(function () { clearInterval(tick3); beats(0); return wait(.8); })
+    .then(function () { return line('walk', 'Mercutio', 'Alla stoccata carries it away. Tybalt, you rat-catcher, will you walk?', 6.4); })
+    .then(function () { return line('what', 'Tybalt', 'What wouldst thou have with me?', 1.9); })
+    .then(function () { var t = now(); M.drawn = true; M.go('low', .7, t); play('drawA', 1); return wait(1.1); })
+    .then(function () { var t = now(); T.drawn = true; T.line = 'low'; T.go('low', .7, t); play('drawB', 1); return wait(.6); })
+    .then(function () { return line('forYou', 'Tybalt', 'I am for you.', 1.2); })
+    .then(function () { return line('passado', 'Mercutio', 'Come, sir, your passado.', 2.3); })
+    .then(begin);
+}
+function skipIntro() {
+  clearLater(); lineEl.classList.remove('show'); beats(0);
+  var t = now(); M.drawn = T.drawn = true; T.line = 'low'; M.go('low', .4, t); T.go('low', .4, t); begin();
+}
+function begin() {
+  if (state === 'fight') return;
+  document.getElementById('skip').hidden = true; clearLater();
+  state = 'fight'; score = { m: 0, t: 0 }; B = 1.0; lesson = 0; pips();
+  later(nextBar, 1.0);
+}
+function finish(won) {
+  state = 'end'; beats(0); clearLater();
+  var t = now(), d;
+  if (won) {
+    d = play('hold', 1.2) || 2.5; say('Romeo', 'Hold, Tybalt! Good Mercutio!', d);
+    T.go('low', .6, t); M.go('low', .6, t);
+  } else {
+    d = play('hurt', 1.2) || 5.7; say('Mercutio', 'I am hurt. A plague o’ both your houses. I am sped.', d);
+    M.go('struck', .6, t);
+  }
+  later(function () {
+    document.getElementById('endk').textContent = won ? 'Three touches to Mercutio' : 'Three touches to Tybalt';
+    document.getElementById('endh').textContent = won ? 'Romeo steps between you' : 'Tybalt has it';
+    document.getElementById('endq').textContent = won ? '“Hold, Tybalt! Good Mercutio!”' : '“I am hurt. A plague o’ both your houses. I am sped.”';
+    document.getElementById('endp').textContent = won
+      ? 'In the play, Tybalt’s thrust comes under Romeo’s arm as he steps between. This time you kept your distance.'
+      : 'Tybalt kept time, distance, and proportion. Watch his hand, and strike on his ONE.';
+    document.getElementById('end').hidden = false;
+  }, d + .6);
+}
+function reset() {
+  var t = now(); clearLater();
+  M = new Fencer('Mercutio', 1, -0.95, [30, 33, 50], true, false); T = new Fencer('Tybalt', -1, 0.95, [52, 22, 20], false, true);
+  M.drawn = T.drawn = true; T.line = 'low'; M.go('low', .3, t); T.go('low', .3, t);
+}
+
+document.getElementById('go').addEventListener('click', function () {
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = .9; master.connect(ctx.destination); loadAll(); } catch (e) {}
+  document.getElementById('title').hidden = true;
+  later(intro, .9);                                           /* the lines are loading as the scene settles */
+});
+document.getElementById('skip').addEventListener('click', skipIntro);
+document.getElementById('again').addEventListener('click', function () { document.getElementById('end').hidden = true; reset(); state = 'idle'; begin(); });
+document.getElementById('schoolBtn').addEventListener('click', function () { document.getElementById('schoolv').hidden = false; });
+document.getElementById('schoolClose').addEventListener('click', function () { document.getElementById('schoolv').hidden = true; });
+pips(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
