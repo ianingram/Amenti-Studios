@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Duel · Mercutio and Tybalt · Amenti Studios</title>
 <!--
-  Amenti-Studios/romeo-and-juliet/fencing/index.html · 2026-12-17 · PROTOTYPE v2: painted fencers in the Piazza delle Erbe
+  Amenti-Studios/romeo-and-juliet/fencing/index.html · 2026-12-17 · PROTOTYPE v3: painted fencers in the Piazza delle Erbe, lit by Verona's real sun (the active sky)
   ===========================================================================
   One duel from the play, fenced by its own rules.
 
@@ -76,6 +76,9 @@
   .school dt { color:var(--gold); margin-top:12px; font-style:italic; }
   .school dd { margin:3px 0 0; line-height:1.55; font-size:15px; }
   .skip { position:fixed; right:16px; top:64px; }
+  .lights button { font-family:inherit; font-size:13px; color:var(--ink); background:rgba(20,14,10,.6); border:1px solid rgba(217,180,106,.35); border-radius:14px; padding:5px 11px; margin:3px; cursor:pointer; }
+  .lights button.on { background:rgba(217,180,106,.85); color:#1b120a; border-color:var(--gold); }
+  .where { position:fixed; left:16px; bottom:22px; font-size:12px; letter-spacing:.08em; color:var(--dim); text-shadow:0 1px 3px #000; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -101,6 +104,7 @@
   <button data-k="in"><kbd>→ / D</kbd>Step in</button>
 </div>
 <button class="btn school-btn" id="schoolBtn">The school</button>
+<div class="where" id="where"></div>
 <button class="btn skip" id="skip" hidden>Skip ›</button>
 
 <div class="veil" id="title">
@@ -109,6 +113,10 @@
     <h1>Mercutio and Tybalt</h1>
     <p>A public place in Verona, the day hot and the Capulets abroad. You are Mercutio. Tybalt fences by the book, to a count of three. Read his hand, keep your distance, strike in his tempo.</p>
     <p class="small">↑ ↓ parry high or low &nbsp;·&nbsp; Space thrust &nbsp;·&nbsp; ← → step back or in &nbsp;·&nbsp; first to three touches</p>
+    <p class="small" id="lightNow">&nbsp;</p>
+    <p class="lights" id="lights">
+      <button data-l="now" class="on">Verona now</button><button data-l="dawn">Dawn</button><button data-l="morning">Morning</button><button data-l="noon">Noon</button><button data-l="golden">Golden hour</button><button data-l="sunset">Sunset</button><button data-l="night">Moonlight</button><button data-l="rain">After rain</button>
+    </p>
     <p><button class="btn gold" id="go">Draw</button></p>
     <p class="small">Prototype · sound on</p>
   </div>
@@ -155,7 +163,6 @@
 (function () {
 'use strict';
 var DOOR = 'https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/';
-var ART = DOOR + 'art/game/rj-arena-erbe-n-v1.jpg';
 var S = DOOR + 'sound/';
 var FILES = {
   clash: ['rj-game-clash-0-v1', 'rj-game-clash-1-v1', 'rj-game-clash-2-v1'],
@@ -207,8 +214,92 @@ function dur(kind) { var b = BUF[FILES[kind][0]]; return b ? b.duration : 0; }
 
 /* ── the stage ─────────────────────────────────────────────────────────── */
 var cv = document.getElementById('cv'), g = cv.getContext('2d'); window.__g = g;
-var lay = document.createElement('canvas'), W = 0, Ht = 0, DPR = 1, art = new Image(), artOK = false;
-art.crossOrigin = 'anonymous'; art.onload = function () { artOK = true; }; art.src = ART;
+var lay = document.createElement('canvas'), W = 0, Ht = 0, DPR = 1;
+
+/* ── the light ──────────────────────────────────────────────────────────────
+   The active sky (the Ingram Manor page's sun): where the sun stands over Verona
+   right now picks the arena's painting and blends to its neighbour, so no two
+   evenings look alike. Each painting is the same square, relit (Nano Banana
+   edits of session 61 #1); the fencers take that light's colour and their
+   shadows fall away from the sun. Or the player picks a light. */
+var VERONA = { lat: 45.4430, lon: 10.9973 };
+var LIGHTS = {
+  dawn:    { file: 'rj-arena-erbe-n-dawn-v1.jpg',   tint: [1.00, .86, .80], shadow: .30, clouds: .5, name: 'dawn' },
+  morning: { file: 'rj-arena-erbe-n-v1.jpg',        tint: [1.00, .97, .92], shadow: .40, clouds: 1,  name: 'morning' },
+  noon:    { file: 'rj-arena-erbe-n-noon-v1.jpg',   tint: [1.00, 1.0, .96], shadow: .45, clouds: 1,  name: 'midday' },
+  golden:  { file: 'rj-arena-erbe-n-golden-v1.jpg', tint: [1.00, .82, .62], shadow: .40, clouds: .6, name: 'golden hour' },
+  sunset:  { file: 'rj-arena-erbe-n-sunset-v1.jpg', tint: [.74, .66, .74],  shadow: .16, clouds: 0,  name: 'after sunset' },
+  night:   { file: 'rj-arena-erbe-n-night-v1.jpg',  tint: [.34, .40, .60],  shadow: .14, clouds: 0,  name: 'moonlight' },
+  rain:    { file: 'rj-arena-erbe-n-rain-v1.jpg',   tint: [.80, .84, .90],  shadow: .10, clouds: 0,  name: 'after rain' }
+};
+var IMG = {};
+function img(k) {
+  if (!IMG[k]) { var im = new Image(); im.crossOrigin = 'anonymous'; im.src = DOOR + 'art/game/' + LIGHTS[k].file; IMG[k] = im; }
+  return IMG[k];
+}
+/* from the Ingram Manor page: the usual low-precision solar position (days since J2000.0) */
+function sunAngles(date, lat, lon) {
+  var rad = Math.PI / 180, deg = 180 / Math.PI, d = date.getTime() / 86400000 - 10957.5;
+  var L = (280.460 + 0.9856474 * d) % 360, gg = ((357.528 + 0.9856003 * d) % 360) * rad;
+  var lam = (L + 1.915 * Math.sin(gg) + 0.020 * Math.sin(2 * gg)) * rad, eps = (23.439 - 0.0000004 * d) * rad;
+  var ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) * deg, dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+  var gmst = (18.697374558 + 24.06570982441908 * d) % 24, lst = ((gmst * 15 + lon) % 360 + 360) % 360;
+  var H = ((lst - ra + 540) % 360 - 180) * rad, la = lat * rad;
+  var alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H));
+  var az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(la) - Math.tan(dec) * Math.cos(la));
+  return { alt: alt * deg, az: ((az * deg + 180) % 360 + 360) % 360 };
+}
+function mix(a, b, w) { return { a: a, b: b, w: Math.max(0, Math.min(1, w)) }; }
+function lightFor(sun) {
+  var h = sun.alt, am = sun.az < 180;
+  if (h < -11) return mix('night', 'night', 0);
+  if (am) {
+    if (h < -3) return mix('night', 'dawn', (h + 11) / 8);
+    if (h < 8) return mix('dawn', 'dawn', 0);
+    if (h < 18) return mix('dawn', 'morning', (h - 8) / 10);
+    if (h < 40) return mix('morning', 'morning', 0);
+    return mix('morning', 'noon', (h - 40) / 12);
+  }
+  if (h > 32) return mix('noon', 'noon', 0);
+  if (h > 12) return mix('golden', 'noon', (h - 12) / 20);
+  if (h > 1) return mix('golden', 'golden', 0);
+  if (h > -6) return mix('sunset', 'golden', (h + 6) / 7);
+  if (h > -8) return mix('sunset', 'sunset', 0);
+  return mix('night', 'sunset', (h + 11) / 3);
+}
+var LIGHT = null, SUN = { alt: 30, az: 150 };
+var FIXED_SUN = { dawn: { alt: 4, az: 75 }, morning: { alt: 28, az: 120 }, noon: { alt: 62, az: 180 }, golden: { alt: 7, az: 280 },
+                  sunset: { alt: -5, az: 295 }, night: { alt: -30, az: 0 }, rain: { alt: 35, az: 200 } };
+function setLight(choice) {
+  var now = new Date();
+  if (choice === 'now') {
+    SUN = sunAngles(now, VERONA.lat, VERONA.lon); LIGHT = lightFor(SUN);
+    if (SUN.alt > 3 && Math.random() < .15) LIGHT = mix('rain', 'rain', 0);         /* a summer shower now and then */
+  } else { SUN = FIXED_SUN[choice]; LIGHT = mix(choice, choice, 0); }
+  img(LIGHT.a); img(LIGHT.b); TINTED = {};
+  var t = '';
+  try { t = now.toLocaleTimeString('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+  var nm = LIGHTS[LIGHT.w > .5 ? LIGHT.b : LIGHT.a].name;
+  document.getElementById('where').textContent = 'Piazza delle Erbe · ' + (choice === 'now' ? 'Verona ' + t + ' · ' : '') + nm;
+  return nm + (choice === 'now' ? ' (it is ' + t + ' in Verona)' : '');
+}
+/* the fencers' colour in this light, painted once per sprite */
+var TINTED = {};
+function lightTint() {
+  var A = LIGHTS[LIGHT.a].tint, Bt = LIGHTS[LIGHT.b].tint, w = LIGHT.w;
+  return [A[0] + (Bt[0] - A[0]) * w, A[1] + (Bt[1] - A[1]) * w, A[2] + (Bt[2] - A[2]) * w];
+}
+function tinted(im, key) {
+  if (TINTED[key]) return TINTED[key];
+  var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  var x = c.getContext('2d'), tt = lightTint();
+  x.drawImage(im, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgb(' + (tt[0] * 255 | 0) + ',' + (tt[1] * 255 | 0) + ',' + (tt[2] * 255 | 0) + ')'; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
+  return (TINTED[key] = c);
+}
+function lv(k) { return LIGHTS[LIGHT.a][k] + (LIGHTS[LIGHT.b][k] - LIGHTS[LIGHT.a][k]) * LIGHT.w; }
+setLight('now');
 function size() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; Ht = innerHeight; cv.width = lay.width = W * DPR; cv.height = lay.height = Ht * DPR; }
 size(); addEventListener('resize', size);
 
@@ -252,13 +343,16 @@ function drawSprite(F, key, alpha) {
   var im = SPR[F.k + '-' + key], m = MET[F.k + '-' + key]; if (!im || !im.complete || !im.naturalWidth || alpha <= 0) return;
   var s = H / 600, gx = W / 2 + (ARENA.cx + F.mx * MANPX - camIx) * Z;
   g.globalAlpha = alpha;
-  g.drawImage(im, gx - m.ax * s, GY - m.ay * s, m.w * s, m.h * s);
+  g.drawImage(tinted(im, F.k + '-' + key), gx - m.ax * s, GY - m.ay * s, m.w * s, m.h * s);
   g.globalAlpha = 1;
 }
 function drawFencer(F) {
   var s = H / 600, gx = W / 2 + (ARENA.cx + F.mx * MANPX - camIx) * Z;
-  g.save(); g.fillStyle = 'rgba(20,12,6,.38)'; g.beginPath();                      /* his shadow on the cobbles */
-  g.ellipse(gx + F.f * H * .32, GY + H * .006, H * .42, H * .03, 0, 0, 6.283); g.fill(); g.restore();
+  var rad = Math.PI / 180, len = SUN.alt > 2 ? Math.min(2.2, 1 / Math.tan(SUN.alt * rad)) : .4;   /* his shadow, cast away from the sun */
+  var sdx = -Math.sin(SUN.az * rad) * len * H * .5, sdy = -Math.cos(SUN.az * rad) * len * H * .05;
+  var cxs = gx + F.f * H * .3;
+  g.save(); g.fillStyle = 'rgba(20,12,6,' + lv('shadow') + ')'; g.beginPath();
+  g.ellipse(cxs + sdx * .5, GY + H * .006 + sdy * .5, H * .36 + Math.abs(sdx) * .5, H * .03 + Math.abs(sdy) * .5, 0, 0, 6.283); g.fill(); g.restore();
   if (F.a < 1) drawSprite(F, F.prev, 1 - F.a);
   drawSprite(F, F.cur, F.a < 1 ? Math.min(1, F.a * 1.4) : 1);
   var m = MET[F.k + '-' + F.cur];
@@ -283,7 +377,21 @@ function render(t) {
   var want = ARENA.cx + (M.mx + T.mx) / 2 * MANPX, half = W / 2 / Z;
   want = Math.max(half, Math.min(ARENA.w - half, want));
   camIx += (want - camIx) * .05;
-  if (artOK) g.drawImage(art, W / 2 - camIx * Z, Ht - ARENA.h * Z, ARENA.w * Z, ARENA.h * Z);
+  var ia = img(LIGHT.a), ib = img(LIGHT.b), ax0 = W / 2 - camIx * Z, ay0 = Ht - ARENA.h * Z;
+  if (ia.complete && ia.naturalWidth) g.drawImage(ia, ax0, ay0, ARENA.w * Z, ARENA.h * Z);
+  if (LIGHT.w > 0 && ib.complete && ib.naturalWidth) { g.globalAlpha = LIGHT.w; g.drawImage(ib, ax0, ay0, ARENA.w * Z, ARENA.h * Z); g.globalAlpha = 1; }
+  var cl = lv('clouds');                                                         /* cloud shadows drifting over the square */
+  if (cl > 0) {
+    var hzY = Ht - ARENA.h * (1 - ARENA.hz) * Z;
+    g.save(); g.beginPath(); g.rect(0, hzY, W, Ht - hzY); g.clip();
+    for (var c = 0; c < 3; c++) {
+      var span = W * 2.4, cx = ((t * (14 + c * 5) * Z + c * span / 3) % span) - W * .7, cy = hzY + (Ht - hzY) * (.35 + .25 * c);
+      var rr = W * (.32 + .1 * c), grd = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      grd.addColorStop(0, 'rgba(30,22,14,' + (.16 * cl) + ')'); grd.addColorStop(1, 'rgba(30,22,14,0)');
+      g.fillStyle = grd; g.save(); g.translate(cx, cy); g.scale(1, .28); g.translate(-cx, -cy); g.beginPath(); g.arc(cx, cy, rr, 0, 6.283); g.fill(); g.restore();
+    }
+    g.restore();
+  }
   var vg = g.createRadialGradient(W / 2, Ht * .5, Ht * .35, W / 2, Ht * .5, Math.max(W, Ht) * .85);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = vg; g.fillRect(0, 0, W, Ht);
   drawFencer(T); drawFencer(M);
@@ -519,7 +627,18 @@ document.getElementById('go').addEventListener('click', function () {
   later(intro, .9);                                           /* the lines are loading as the scene settles */
 });
 document.getElementById('skip').addEventListener('click', skipIntro);
-document.getElementById('again').addEventListener('click', function () { document.getElementById('end').hidden = true; reset(); state = 'idle'; begin(); });
+var lightChoice = new URLSearchParams(location.search).get('light') || 'now';
+if (!LIGHTS[lightChoice] && lightChoice !== 'now') lightChoice = 'now';
+document.getElementById('lightNow').textContent = 'The light: ' + setLight(lightChoice);
+[].forEach.call(document.querySelectorAll('#lights button'), function (b) {
+  b.classList.toggle('on', b.getAttribute('data-l') === lightChoice);
+  b.addEventListener('click', function () {
+    lightChoice = b.getAttribute('data-l');
+    [].forEach.call(document.querySelectorAll('#lights button'), function (o) { o.classList.toggle('on', o === b); });
+    document.getElementById('lightNow').textContent = 'The light: ' + setLight(lightChoice);
+  });
+});
+document.getElementById('again').addEventListener('click', function () { document.getElementById('end').hidden = true; setLight(lightChoice); reset(); state = 'idle'; begin(); });
 document.getElementById('schoolBtn').addEventListener('click', function () { document.getElementById('schoolv').hidden = false; });
 document.getElementById('schoolClose').addEventListener('click', function () { document.getElementById('schoolv').hidden = true; });
 pips(); requestAnimationFrame(tick);
