@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Duel · Mercutio and Tybalt · Amenti Studios</title>
 <!--
-  Amenti-Studios/romeo-and-juliet/fencing/index.html · 2026-12-17 · PROTOTYPE
+  Amenti-Studios/romeo-and-juliet/fencing/index.html · 2026-12-17 · PROTOTYPE v2: painted fencers in the Piazza delle Erbe
   ===========================================================================
   One duel from the play, fenced by its own rules.
 
@@ -155,7 +155,7 @@
 (function () {
 'use strict';
 var DOOR = 'https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/';
-var ART = DOOR + 'art/ep01-piazza-morning-1.jpg';
+var ART = DOOR + 'art/game/rj-arena-erbe-n-v1.jpg';
 var S = DOOR + 'sound/';
 var FILES = {
   clash: ['rj-game-clash-0-v1', 'rj-game-clash-1-v1', 'rj-game-clash-2-v1'],
@@ -212,116 +212,58 @@ art.crossOrigin = 'anonymous'; art.onload = function () { artOK = true; }; art.s
 function size() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; Ht = innerHeight; cv.width = lay.width = W * DPR; cv.height = lay.height = Ht * DPR; }
 size(); addEventListener('resize', size);
 
-/* poses, in units of the man's height; x forward, y up; arm angles from the forward horizontal */
-var P = {
-  rest:      { fx: .10, bx: -.10, hy: .53, hx: 0,    ln: .02,  sa: -1.25, sf: -1.05, bl: -2.35, da: -1.45, df: -1.3, db: -1.6 },
-  low:       { fx: .24, bx: -.20, hy: .47, hx: -.02, ln: .10,  sa: -.80,  sf: -.20,  bl: .14,   da: .25,   df: .95,  db: 1.25 },
-  high:      { fx: .24, bx: -.20, hy: .47, hx: -.02, ln: .10,  sa: .35,   sf: .15,   bl: -.12,  da: -.15,  df: .55,  db: .9 },
-  lungeLow:  { fx: .62, bx: -.30, hy: .37, hx: .20,  ln: .38,  sa: -.08,  sf: -.02,  bl: -.14,  da: -.70,  df: -1.0, db: -.6 },
-  lungeHigh: { fx: .62, bx: -.30, hy: .37, hx: .20,  ln: .38,  sa: .45,   sf: .25,   bl: -.05,  da: -.70,  df: -1.0, db: -.6 },
-  parryHigh: { fx: .22, bx: -.22, hy: .46, hx: -.05, ln: .02,  sa: .25,   sf: .90,   bl: 1.25,  da: .3,    df: .9,   db: 1.2 },
-  parryLow:  { fx: .22, bx: -.22, hy: .44, hx: -.05, ln: .06,  sa: -.90,  sf: -.50,  bl: -.90,  da: .35,   df: 1.0,  db: 1.3 },
-  struck:    { fx: .18, bx: -.28, hy: .48, hx: -.12, ln: -.28, sa: -.30,  sf: -.60,  bl: -.95,  da: .60,   df: 1.1,  db: 1.5 }
-};
-var KEYS = Object.keys(P.rest);
-function Fencer(name, facing, x, tint, plume, cloak) {
-  this.name = name; this.f = facing; this.x = x; this.tint = tint; this.plume = plume; this.cloak = cloak;
-  this.pose = clone(P.rest); this.from = clone(P.rest); this.to = clone(P.rest); this.t0 = 0; this.d = 1;
+/* the fencers: painted poses (Nano Banana from the Midjourney faces), cut out, graded to the square's light.
+   Each sprite stands on its back foot (ax, ay); a man is 600 sprite pixels tall. x is in man-heights. */
+var MET = {"t-terza":{"w":618,"h":607,"ax":615,"ay":603,"tip":[3,74]},"t-seconda":{"w":635,"h":606,"ax":633,"ay":602,"tip":[2,192]},"t-stoccata":{"w":649,"h":606,"ax":640,"ay":602,"tip":[1,37]},"t-imbroccata":{"w":652,"h":608,"ax":606,"ay":605,"tip":[3,187]},"t-parryhigh":{"w":516,"h":654,"ax":513,"ay":650,"tip":[3,238]},"t-parrylow":{"w":601,"h":606,"ax":599,"ay":602,"tip":[3,442]},"t-struck":{"w":633,"h":609,"ax":607,"ay":605,"tip":[3,75]},"m-terza":{"w":528,"h":623,"ax":2,"ay":619,"tip":[524,64]},"m-seconda":{"w":590,"h":591,"ax":3,"ay":587,"tip":[586,210]},"m-stoccata":{"w":606,"h":609,"ax":3,"ay":605,"tip":[605,69]},"m-imbroccata":{"w":589,"h":595,"ax":2,"ay":592,"tip":[585,282]},"m-parryhigh":{"w":420,"h":627,"ax":3,"ay":623,"tip":[416,190]},"m-parrylow":{"w":676,"h":635,"ax":111,"ay":631,"tip":[672,547]},"m-struck":{"w":579,"h":585,"ax":247,"ay":581,"tip":[576,77]}};
+var POSE = { rest: 'terza', low: 'terza', high: 'seconda', lungeLow: 'stoccata', lungeHigh: 'imbroccata',
+             parryHigh: 'parryhigh', parryLow: 'parrylow', struck: 'struck' };
+var SPR = {};
+['mercutio', 'tybalt'].forEach(function (w) {
+  ['terza', 'seconda', 'stoccata', 'imbroccata', 'parryhigh', 'parrylow', 'struck'].forEach(function (p) {
+    var im = new Image(); im.crossOrigin = 'anonymous'; im.src = DOOR + 'art/game/rj-duel-' + w + '-' + p + '-v1.webp'; SPR[w[0] + '-' + p] = im;
+  });
+});
+function Fencer(name, facing, x) {
+  this.name = name; this.k = name[0].toLowerCase(); this.f = facing; this.x = x;
+  this.cur = 'terza'; this.prev = 'terza'; this.t0 = 0; this.d = .01;
   this.mx = x; this.mx0 = x; this.mx1 = x; this.mt0 = 0; this.md = 1; this.drawn = false;
 }
-function clone(o) { var r = {}; for (var k in o) r[k] = o[k]; return r; }
 function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); }
-Fencer.prototype.go = function (name, d, now) { this.from = clone(this.pose); this.to = clone(P[name]); this.t0 = now; this.d = d; this.at = name; };
+Fencer.prototype.go = function (name, d, now) {
+  var p = POSE[name] || name; if (p === this.cur) return;
+  this.prev = this.cur; this.cur = p; this.t0 = now; this.d = Math.max(.06, d * .8); this.at = name;
+};
 Fencer.prototype.move = function (x, d, now) { this.mx0 = this.mx; this.mx1 = x; this.mt0 = now; this.md = d; this.x = x; };
 Fencer.prototype.tick = function (now) {
-  var e = ease((now - this.t0) / this.d);
-  for (var i = 0; i < KEYS.length; i++) { var k = KEYS[i]; this.pose[k] = this.from[k] + (this.to[k] - this.from[k]) * e; }
+  this.a = ease((now - this.t0) / this.d);
   this.mx = this.mx0 + (this.mx1 - this.mx0) * ease((now - this.mt0) / this.md);
 };
-
-var M = new Fencer('Mercutio', 1, -0.95, [30, 33, 50], true, false);
-var T = new Fencer('Tybalt', -1, 0.95, [52, 22, 20], false, true);
+var M = new Fencer('Mercutio', 1, -1.2);
+var T = new Fencer('Tybalt', -1, 1.2);
 var camX = 0, H = 300, GY = 0, sparks = [];
 
-function limb(ax, ay, bx, by, L, fwd) {          /* two-bone leg: the knee bends forward */
-  var dx = bx - ax, dy = by - ay, d = Math.min(Math.hypot(dx, dy), 2 * L - 1e-4);
-  var h = Math.sqrt(Math.max(0, L * L - d * d / 4)), mx = ax + dx / 2, my = ay + dy / 2;
-  var nx = -dy / (Math.hypot(dx, dy) || 1), ny = dx / (Math.hypot(dx, dy) || 1);
-  if (nx * fwd < 0) { nx = -nx; ny = -ny; }
-  return { x: mx + nx * h, y: my + ny * h };
+/* the arena: Piazza delle Erbe looking north (session 61 #1, lamps painted out, 2x Real-ESRGAN).
+   Eye level: every standing man's eyes are on the horizon (HZ); feet on the cobbles at GYI. */
+var ARENA = { w: 2752, h: 1536, hz: .80, gy: .965, cx: 1376 };
+var Z = 1, MANPX = 1;   /* screen px per arena px; a man's height in arena px */
+function toScreen(x, y) { return { x: W / 2 + (x - camIx) * Z, y: Ht - (ARENA.h - y) * Z }; }
+var camIx = ARENA.cx;
+function drawSprite(F, key, alpha) {
+  var im = SPR[F.k + '-' + key], m = MET[F.k + '-' + key]; if (!im || !im.complete || !im.naturalWidth || alpha <= 0) return;
+  var s = H / 600, gx = W / 2 + (ARENA.cx + F.mx * MANPX - camIx) * Z;
+  g.globalAlpha = alpha;
+  g.drawImage(im, gx - m.ax * s, GY - m.ay * s, m.w * s, m.h * s);
+  g.globalAlpha = 1;
 }
 function drawFencer(F) {
-  var g = window.__g;
-  var p = F.pose, f = F.f, X0 = W / 2 + (F.mx - camX) * H;
-  function X(x) { return X0 + f * x * H; } function Y(y) { return GY - y * H; }
-  var hip = { x: p.hx, y: p.hy }, L = .28;
-  var sh = { x: hip.x + Math.sin(p.ln) * .31, y: hip.y + Math.cos(p.ln) * .31 };
-  var head = { x: sh.x + Math.sin(p.ln) * .1, y: sh.y + Math.cos(p.ln) * .1 };
-  var ff = { x: p.fx, y: 0 }, bf = { x: p.bx, y: 0 };
-  var kf = limb(hip.x, hip.y, ff.x, ff.y, L, 1), kb = limb(hip.x, hip.y, bf.x, bf.y, L, 1);
-  var el = { x: sh.x + Math.cos(p.sa) * .16, y: sh.y + Math.sin(p.sa) * .16 };
-  var hd = { x: el.x + Math.cos(p.sf) * .15, y: el.y + Math.sin(p.sf) * .15 };
-  var tip = { x: hd.x + Math.cos(p.bl) * .62, y: hd.y + Math.sin(p.bl) * .62 };
-  var sh2 = { x: sh.x - .03, y: sh.y - .01 };
-  var de = { x: sh2.x + Math.cos(p.da) * .16, y: sh2.y + Math.sin(p.da) * .16 };
-  var dh = { x: de.x + Math.cos(p.df) * .14, y: de.y + Math.sin(p.df) * .14 };
-  var dt = { x: dh.x + Math.cos(p.db) * .2, y: dh.y + Math.sin(p.db) * .2 };
-  F.tip = { x: X(tip.x), y: Y(tip.y) }; F.chest = { x: X(sh.x - .02), y: Y(sh.y - .12) };
-
-  /* shadow on the cobbles */
-  g.save(); g.fillStyle = 'rgba(10,6,4,.42)'; g.beginPath();
-  g.ellipse(X((p.fx + p.bx) / 2), GY + H * .012, Math.abs(p.fx - p.bx) * H * .75 + H * .12, H * .03, 0, 0, 6.283); g.fill(); g.restore();
-
-  var c = F.tint, body = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')', dark = 'rgb(' + (c[0] * .55 | 0) + ',' + (c[1] * .55 | 0) + ',' + (c[2] * .55 | 0) + ')';
-  var L2 = lay.getContext('2d'); L2.setTransform(DPR, 0, 0, DPR, 0, 0); L2.clearRect(0, 0, W, Ht);
-  var g0 = g; g = L2; g.lineCap = 'round'; g.lineJoin = 'round';
-  function ln(a, b, w, col) { g.strokeStyle = col; g.lineWidth = w * H; g.beginPath(); g.moveTo(X(a.x), Y(a.y)); g.lineTo(X(b.x), Y(b.y)); g.stroke(); }
-  /* the far side: back leg, dagger arm, cloak */
-  ln(hip, kb, .074, dark); ln(kb, bf, .054, dark);
-  g.fillStyle = dark; g.beginPath(); g.ellipse(X(bf.x + .03), Y(.012), .045 * H, .016 * H, 0, 0, 6.283); g.fill();
-  if (F.cloak) {
-    g.fillStyle = dark; g.beginPath();
-    g.moveTo(X(sh.x - .02), Y(sh.y + .01));
-    g.quadraticCurveTo(X(sh.x - .2 - p.ln * .15), Y(sh.y - .12), X(hip.x - .17 - p.ln * .2), Y(hip.y - .08));
-    g.lineTo(X(hip.x - .04), Y(hip.y + .02)); g.closePath(); g.fill();
-  }
-  ln(sh2, de, .05, dark); ln(de, dh, .04, dark);
-  /* the near side: front leg, trunk hose, doublet, head, sword arm */
-  ln(hip, kf, .078, body); ln(kf, ff, .056, body);
-  g.fillStyle = body; g.beginPath(); g.ellipse(X(ff.x + .03), Y(.012), .048 * H, .017 * H, 0, 0, 6.283); g.fill();
-  g.beginPath(); g.ellipse(X(hip.x), Y(hip.y + .01), .095 * H, .07 * H, -f * p.ln, 0, 6.283); g.fill();          /* trunk hose */
-  var ux = Math.sin(p.ln), uy = Math.cos(p.ln), vx = uy, vy = -ux;                                                  /* along / across the body */
-  function pt(t, w) { return { x: hip.x + ux * t + vx * w, y: hip.y + uy * t + vy * w }; }
-  var poly = [pt(.02, .075), pt(.2, .1), pt(.31, .085), pt(.31, -.07), pt(.2, -.085), pt(.03, -.06), pt(-.03, .02)];   /* doublet, peascod in front */
-  g.beginPath(); g.moveTo(X(poly[0].x), Y(poly[0].y));
-  for (var i = 1; i < poly.length; i++) g.lineTo(X(poly[i].x), Y(poly[i].y)); g.closePath(); g.fill();
-  g.beginPath(); g.ellipse(X(sh.x + ux * .015), Y(sh.y + uy * .015), .05 * H, .022 * H, -f * p.ln, 0, 6.283); g.fill();  /* the collar */
-  g.beginPath(); g.arc(X(head.x), Y(head.y), .056 * H, 0, 6.283); g.fill();                                       /* head */
-  g.beginPath(); g.ellipse(X(head.x - .005), Y(head.y + .045), .075 * H, .022 * H, f * -.12, 0, 6.283); g.fill();  /* flat cap */
-  if (F.plume) {
-    g.strokeStyle = body; g.lineWidth = .016 * H; g.beginPath();
-    g.moveTo(X(head.x - .03), Y(head.y + .06));
-    g.quadraticCurveTo(X(head.x - .14), Y(head.y + .16), X(head.x - .2), Y(head.y + .07)); g.stroke();
-  }
-  ln(sh, el, .054, body); ln(el, hd, .042, body);
-  g = g0;
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);                                    /* one rim of sunlight round the whole shadow */
-  g.shadowColor = 'rgba(255,212,150,.55)'; g.shadowBlur = H * .035 * DPR; g.drawImage(lay, 0, 0); g.restore();
-  /* steel: the dagger, then the rapier with its quillons and knuckle-bow */
-  g.save(); g.lineCap = 'round';
-  g.strokeStyle = 'rgba(205,205,212,.7)'; g.lineWidth = Math.max(1, .005 * H);
-  g.beginPath(); g.moveTo(X(dh.x), Y(dh.y)); g.lineTo(X(dt.x), Y(dt.y)); g.stroke();
-  if (F.drawn || p.bl > -2) {
-    var gx = -Math.sin(p.bl) * .045, gy = Math.cos(p.bl) * .045;
-    g.strokeStyle = '#2a211b'; g.lineWidth = Math.max(1.4, .011 * H);
-    g.beginPath(); g.moveTo(X(hd.x + gx), Y(hd.y + gy)); g.lineTo(X(hd.x - gx), Y(hd.y - gy)); g.stroke();
-    g.beginPath(); g.arc(X(hd.x - Math.cos(p.bl) * .01), Y(hd.y - Math.sin(p.bl) * .01), .03 * H, 0, 6.283); g.stroke();
-    var grad = g.createLinearGradient(X(hd.x), Y(hd.y), X(tip.x), Y(tip.y));
-    grad.addColorStop(0, 'rgba(235,236,242,.95)'); grad.addColorStop(1, 'rgba(255,250,235,.75)');
-    g.strokeStyle = grad; g.lineWidth = Math.max(1.1, .006 * H);
-    g.beginPath(); g.moveTo(X(hd.x), Y(hd.y)); g.lineTo(X(tip.x), Y(tip.y)); g.stroke();
-  }
-  g.restore();
+  var s = H / 600, gx = W / 2 + (ARENA.cx + F.mx * MANPX - camIx) * Z;
+  g.save(); g.fillStyle = 'rgba(20,12,6,.38)'; g.beginPath();                      /* his shadow on the cobbles */
+  g.ellipse(gx + F.f * H * .32, GY + H * .006, H * .42, H * .03, 0, 0, 6.283); g.fill(); g.restore();
+  if (F.a < 1) drawSprite(F, F.prev, 1 - F.a);
+  drawSprite(F, F.cur, F.a < 1 ? Math.min(1, F.a * 1.4) : 1);
+  var m = MET[F.k + '-' + F.cur];
+  F.tip = { x: gx + (m.tip[0] - m.ax) * s, y: GY + (m.tip[1] - m.ay) * s };
+  F.chest = { x: gx + F.f * H * .42, y: GY - H * .66 };
 }
 function star(x, y, r, a) {
   g.save(); g.globalCompositeOperation = 'lighter';
@@ -333,25 +275,22 @@ function spark(x, y, big) { sparks.push({ x: x, y: y, t: now(), big: big }); }
 
 function render(t) {
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  H = Math.min(Ht * .46, W * .24); GY = Ht * .87;
   g.fillStyle = '#16110c'; g.fillRect(0, 0, W, Ht);
-  if (artOK) {
-    var c = Math.max(W / art.width, Ht / art.height) * 1.06, iw = art.width * c, ih = art.height * c;
-    var px = Math.max(-(iw - W) / 2, Math.min((iw - W) / 2, -camX * H * .08));     /* a little parallax as the fight moves */
-    g.drawImage(art, (W - iw) / 2 + px, (Ht - ih) / 2 - Ht * .02, iw, ih);
-  }
-  var sh = g.createLinearGradient(0, Ht * .55, 0, Ht);                             /* the foreground lies in a building's shade */
-  sh.addColorStop(0, 'rgba(20,13,8,0)'); sh.addColorStop(.55, 'rgba(20,13,8,.5)'); sh.addColorStop(1, 'rgba(14,9,6,.82)');
-  g.fillStyle = sh; g.fillRect(0, 0, W, Ht);
-  var vg = g.createRadialGradient(W / 2, Ht * .45, Ht * .3, W / 2, Ht * .5, Math.max(W, Ht) * .8);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(0, 0, W, Ht);
   M.tick(t); T.tick(t);
-  camX += ((M.mx + T.mx) / 2 - camX) * .06;
+  MANPX = ARENA.h * (ARENA.gy - ARENA.hz) / .93;
+  Z = Math.max(Ht / ARENA.h, W / ARENA.w, .4 * Ht / MANPX);          /* the fencers about two-fifths of the screen tall */
+  H = MANPX * Z; GY = Ht - ARENA.h * (1 - ARENA.gy) * Z;
+  var want = ARENA.cx + (M.mx + T.mx) / 2 * MANPX, half = W / 2 / Z;
+  want = Math.max(half, Math.min(ARENA.w - half, want));
+  camIx += (want - camIx) * .05;
+  if (artOK) g.drawImage(art, W / 2 - camIx * Z, Ht - ARENA.h * Z, ARENA.w * Z, ARENA.h * Z);
+  var vg = g.createRadialGradient(W / 2, Ht * .5, Ht * .35, W / 2, Ht * .5, Math.max(W, Ht) * .85);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = vg; g.fillRect(0, 0, W, Ht);
   drawFencer(T); drawFencer(M);
   for (var i = sparks.length - 1; i >= 0; i--) {
-    var s = sparks[i], a = 1 - (t - s.t) / (s.big ? .5 : .3);
+    var sp = sparks[i], a = 1 - (t - sp.t) / (sp.big ? .5 : .3);
     if (a <= 0) { sparks.splice(i, 1); continue; }
-    star(s.x, s.y, H * (s.big ? .16 : .08) * (1.2 - a * .3), a);
+    star(sp.x, sp.y, H * (sp.big ? .14 : .07) * (1.2 - a * .3), a);
   }
 }
 
@@ -379,13 +318,13 @@ var player = { parry: null, parryT: -9, thrustT: -9, busy: 0, voidT: -9 };
 function later(fn, s) { timers.push(setTimeout(fn, s * 1000)); }
 function clearLater() { timers.forEach(clearTimeout); timers = []; }
 function gap() { return T.x - M.x; }
-function inMeasure() { return gap() < 1.6; }
+function inMeasure() { return gap() < 2.0; }
 function guardOf(line) { return line === 'high' ? 'high' : 'low'; }
 
 function newBar(t) {
   barId++; bar = { id: barId, t0: t, B: B, line: T.line || 'low', phase: 'one', I: 0, attack: false, feint: false, open: null, resolved: false };
   if (!inMeasure()) {                                         /* ONE: he steps into measure — a tempo */
-    T.move(T.x - .55, B * .5, t); bar.move = 'step';
+    T.move(T.x - .5, B * .5, t); bar.move = 'step';
     play('slow', .12, 0, .7);
   } else {                                                    /* ONE: he turns his hand — a cavazione, a tempo */
     var line = Math.random() < .62 ? (bar.line === 'high' ? 'low' : 'high') : bar.line;
@@ -412,7 +351,7 @@ function attack(t, delay, line, riposte) {                    /* his passado (or
 function resolve(t) {
   bar.resolved = true;
   var I = bar.I, p = player.parry, hit = false;
-  var voided = gap() > 1.45;
+  var voided = gap() > 1.95;
   if (voided) {
     play('slow', .4, 0, 1.2);
     caption('Out of measure', 'His passado falls short. Strike now, as he recovers!', 1.4);
@@ -450,7 +389,7 @@ function touch(who, line) {
     if (score.m >= 3) return finish(true);
     if (score.t >= 3) return finish(false);
     var t2 = now(); B = Math.max(.6, B - .06);
-    M.go('low', .5, t2); M.move(-.95 + camX * 0, .6, t2); T.line = Math.random() < .5 ? 'high' : 'low'; T.go(guardOf(T.line), .5, t2); T.move(M.x + 1.9, .6, t2);
+    M.go('low', .5, t2); M.move(-1.2, .6, t2); T.line = Math.random() < .5 ? 'high' : 'low'; T.go(guardOf(T.line), .5, t2); T.move(-1.2 + 2.4, .6, t2);
     later(function () { state = 'fight'; nextBar(); }, 1.0);
   }, 1.7);
 }
@@ -462,7 +401,7 @@ function tick() {
     var ph = (t - bar.t0) / bar.B;
     if (!bar.attack) {
       beats(ph < 1 ? 1 : ph < 2 ? 2 : 3);
-      if (ph >= 2 && gap() > 1.75) newBar(t);                /* still out of measure: he keeps coming */
+      if (ph >= 2 && gap() > 2.1) newBar(t);                /* still out of measure: he keeps coming */
       else if (ph >= 2) attack(t, Math.min(.34, .3 * bar.B + .05) + (bar.feint ? .1 : 0), bar.line, false);
     } else if (!bar.resolved && t >= bar.I + .13) resolve(t);
   }
@@ -483,12 +422,12 @@ function act(k) {
     if (!bar.attack) play('slow', .15, 0, 1.3);
     return;
   }
-  if (k === 'back') { player.voidT = t; M.move(M.x - .55, .22, t); play('slow', .12, 0, 1.4); return; }
-  if (k === 'in') { if (gap() > 1.5) { M.move(M.x + .55, .25, t); } return; }
+  if (k === 'back') { player.voidT = t; M.move(M.x - .5, .22, t); play('slow', .12, 0, 1.4); return; }
+  if (k === 'in') { if (gap() > 2.0) { M.move(M.x + .5, .25, t); } return; }
   if (k === 'thrust') {
     if (t - player.thrustT < .35) return;
     player.thrustT = t;
-    var reach = gap() < 1.6;
+    var reach = gap() < 2.05;
     M.go(Math.random() < .5 ? 'lungeLow' : 'lungeHigh', .14, t); M.move(M.x + .08, .14, t);
     later(function () { if (state === 'fight') { var t2 = now(); M.go('low', .3, t2); M.move(M.x - .08, .3, t2); } }, .3);
     play('thrust', .8, .12);
@@ -570,7 +509,7 @@ function finish(won) {
 }
 function reset() {
   var t = now(); clearLater();
-  M = new Fencer('Mercutio', 1, -0.95, [30, 33, 50], true, false); T = new Fencer('Tybalt', -1, 0.95, [52, 22, 20], false, true);
+  M = new Fencer('Mercutio', 1, -1.2); T = new Fencer('Tybalt', -1, 1.2);
   M.drawn = T.drawn = true; T.line = 'low'; M.go('low', .3, t); T.go('low', .3, t);
 }
 
