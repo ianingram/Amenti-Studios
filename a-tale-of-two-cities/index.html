@@ -52,6 +52,10 @@
   .voycap{position:absolute;right:clamp(20px,4vw,48px);top:clamp(18px,4vh,40px);z-index:4;font-size:11px;
     letter-spacing:.3em;text-transform:uppercase;color:var(--pale);opacity:0;transition:opacity 2.5s;text-shadow:0 1px 14px rgba(0,0,0,.9)}
   .voycap.on{opacity:.85}
+  .place{position:absolute;left:clamp(20px,5vw,64px);bottom:clamp(70px,12vh,120px);z-index:4;font-family:var(--serif);font-size:clamp(15px,1.7vw,22px);
+    letter-spacing:.18em;text-transform:uppercase;color:#f1ece4;opacity:0;transition:opacity 1.2s;text-shadow:0 1px 18px rgba(0,0,0,.95);pointer-events:none}
+  .place small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.35em;color:var(--gold);margin-top:6px}
+  .place.on{opacity:.95}
   .titles{transition:opacity 4s} .hero.voyage .titles{opacity:.35}
   @keyframes push{from{transform:scale(1)}to{transform:scale(1.06)}}
   /* fog: the palpable brown air, very faint, drifting */
@@ -170,6 +174,7 @@
   <div class="drift"></div>
   <div class="voyage" id="voyage"></div>
   <div class="voycap" id="voycap"></div>
+  <div class="place" id="place"></div>
   <div class="fog"></div>
   <canvas class="snow" id="snow" aria-hidden="true"></canvas>
   <div class="veil"></div>
@@ -435,7 +440,7 @@ Promise.all([
     [24.7, 'img', D + 'ch14-night-1.jpg',          'A sleeping town'],
     [32.9, 'img', D + 'ch01-obest-1.jpg',       'The best of times, the worst of times'],
     [38.4, 'img', D + 'ch01-lastroad-1.jpg',        'The open road'],
-    [43.8, 'img', D + 'ch01-olight-1.jpg',      'The season of Light'],
+    [43.8, 'img', D + 'ch01-olight-2.jpg',      'The season of Light'],
     [49.3, 'img', D + 'ch01-oroad-1.jpg',       'The Dover road'],
     [54.7, 'img', D + 'ch03-shadows-1.jpg',     'The season of Darkness'],
     [60.2, 'img', D + 'ch03-alehouse-1.jpg',    'The ale-house'],
@@ -450,7 +455,7 @@ Promise.all([
     [114.7,'img', D + 'ch03-window-1.jpg',      'Every one a secret'],
     [120.2,'img', D + 'ch01-woods-1.jpg',        'The spring of hope'],
     [125.6,'img', D + 'ch03-churchyard-1.jpg',  'The burial-places'],
-    [131.1,'img', D + 'ch01-winter-1.jpg',     'The winter of despair'],
+    [131.1,'img', D + 'ch01-winter-2.jpg',     'The winter of despair'],
     [136.6,'img', D + 'ch08-oldbailey-1.jpg',        'The Old Bailey'],
     [142.0,'img', D + 'ch08-dock-1.jpg',             'The prisoner at the bar'],
     [147.5,'img', D + 'ch09-likeness-1.jpg',         'Two faces alike'],
@@ -472,6 +477,25 @@ Promise.all([
     [229.3,'img', D + 'ch30-dover-1.jpg',            'Drawn to the Loadstone Rock'],
     [236.8,'img', D + 'ch06-tears-1.jpg',            'You are recalled to life!']
   ];
+  /* place titles flashed on the picture (Ian, 16 Dec): name, then the year, from Dickens's text */
+  var PLACES = {
+    'ch01-panorama-1.jpg': ['London and Paris', '1775'], 'ch03-city-1.jpg': ['London', '1775'],
+    'ch05-street-1.jpg': ['Saint Antoine, Paris', '1775'], 'ch14-night-1.jpg': ['A village in France', ''],
+    'ch01-lastroad-1.jpg': ['The Dover Road', ''], 'ch01-olight-2.jpg': ['A London church', ''],
+    'ch01-oroad-1.jpg': ['Shooter\u2019s Hill, the Dover Road', 'November 1775'], 'ch03-shadows-1.jpg': ['London by night', ''],
+    'ch03-alehouse-1.jpg': ['An ale-house on the Dover Road', ''], 'ch01-g-1.jpg': ['Turnham Green', '1775'],
+    'ch01-highwaymen-1.jpg': ['The King\u2019s highway', ''], 'ch02-kingsname-1.jpg': ['Shooter\u2019s Hill', ''],
+    'ch01-england-1.jpg': ['The Court of St James\u2019s, London', ''], 'ch01-france-1.jpg': ['Versailles', ''],
+    'ch01-woods-1.jpg': ['The woods of France', ''], 'ch03-churchyard-1.jpg': ['A London churchyard', ''],
+    'ch01-winter-2.jpg': ['Paris in winter', ''], 'ch08-oldbailey-1.jpg': ['The Old Bailey, London', '1780'],
+    'ch11-terrace-1.jpg': ['King\u2019s Bench Walk, the Temple', ''], 'ch12-sohocorner-1.jpg': ['Soho, London', ''],
+    'ch13-hotel-1.jpg': ['Monseigneur\u2019s hotel, Paris', ''], 'ch13-fountain-1.jpg': ['A fountain in Paris', ''],
+    'ch15-chateauhill-1.jpg': ['The ch\u00e2teau of the Marquis', ''], 'ch22-rose-1.jpg': ['The wine-shop, Saint Antoine', ''],
+    'ch24-church-1.jpg': ['A church in Soho', ''], 'ch27-saintantoine-1.jpg': ['Saint Antoine', 'July 1789'],
+    'ch27-bastille-1.jpg': ['The Bastille', '14 July 1789'], 'ch29-chateauburning-1.jpg': ['The ch\u00e2teau, burning', '1789'],
+    'ch30-stormsea-1.jpg': ['The Channel', ''], 'ch30-dover-1.jpg': ['Dover', '1792'], 'ch06-tears-1.jpg': ['A garret in Saint Antoine', '1775']
+  };
+  var place = document.getElementById('place'), placeT = 0;
   var els = SCENES.map(function (sc) {
     var el;
     if (sc[1] === 'vid') {
@@ -491,12 +515,17 @@ Promise.all([
     var el = els[i], sc = SCENES[i];
     if (el.tagName === 'VIDEO') { try { el.currentTime = +el.dataset.from; } catch (e) {} var p = el.play(); if (p && p.catch) p.catch(function () {}); }
     cap.classList.remove('on'); setTimeout(function () { cap.textContent = sc[sc.length - 1]; cap.classList.add('on'); }, 1200);
+    var pl = PLACES[String(sc[2]).split('/').pop()]; clearTimeout(placeT); place.classList.remove('on');
+    if (pl) placeT = setTimeout(function () {
+      place.textContent = pl[0]; if (pl[1]) { var s = document.createElement('small'); s.textContent = pl[1]; place.appendChild(s); }
+      place.classList.add('on'); placeT = setTimeout(function () { place.classList.remove('on'); }, 3400);
+    }, 900);
   }
   var shown = -1;
   function frame() {
     var T = window.TI_THEME, on = btn.classList.contains('on');
     if (!T || !on) {
-      if (shown !== -1) { els.forEach(function (el) { el.classList.remove('on'); if (el.pause) el.pause(); }); cap.classList.remove('on'); hero.classList.remove('voyage'); shown = -1; }
+      if (shown !== -1) { els.forEach(function (el) { el.classList.remove('on'); if (el.pause) el.pause(); }); cap.classList.remove('on'); place.classList.remove('on'); hero.classList.remove('voyage'); shown = -1; }
       return requestAnimationFrame(frame);
     }
     var t = (T.ctx.currentTime - T.t0) % T.dur, k = 0;
