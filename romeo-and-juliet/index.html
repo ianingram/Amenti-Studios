@@ -137,7 +137,12 @@
   @keyframes in{to{opacity:1}}
 
   /* ── the production (as the Dracula page) ─────────────────────────── */
-  .wrap{max-width:900px;margin:0 auto;padding:0 22px 90px;text-align:left}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 22px 90px;text-align:left}
+  /* (18 Dec 2026, Ian: "the chapters should be first, or at least in a column next to the cast, so the user does not
+     have to scroll down") the scenes on the left, the company beside them; stacked, scenes first, on narrow screens */
+  .cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:34px;align-items:start}
+  @media(max-width:980px){.cols{grid-template-columns:1fr}}
+  .cols .doc{display:none}   /* the summary already names the act and scene */
   .band{font-size:13px;letter-spacing:.3em;color:var(--gold);text-transform:uppercase;
     text-align:center;margin:56px 0 5px;display:block;width:100%}
   .sub{font-size:13px;color:#8ea3ad;text-align:center;margin-bottom:24px;display:block;width:100%}
@@ -159,8 +164,8 @@
   .ch.on{background:rgba(227,181,90,.07);cursor:pointer}
   .ch.on:hover,.ch.on:focus-visible{background:rgba(227,181,90,.14);outline:none}
   .n{color:#6c7c84;font-size:12px;width:30px;flex:0 0 30px}
-  .doc{color:var(--mist);font-size:11px;letter-spacing:.12em;text-transform:uppercase;width:250px;
-    flex:0 0 250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .doc{color:var(--mist);font-size:11px;letter-spacing:.12em;text-transform:uppercase;width:150px;
+    flex:0 0 150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sum{color:#9fb3bd;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ch.on .sum{color:var(--pale)}
   .tag{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#6c7c84}
@@ -227,13 +232,18 @@
 </div>
 
 <div class="wrap">
-  <div class="band">The Company</div>
-  <div class="sub" id="company-sub">&hellip;</div>
-  <div class="company" id="company"></div>
-
-  <div class="band">The Scenes</div>
-  <div class="sub" id="ch-sub"></div>
-  <div class="chapters" id="chapters"></div>
+  <div class="cols">
+   <div>
+    <div class="band">The Scenes</div>
+    <div class="sub" id="ch-sub"></div>
+    <div class="chapters" id="chapters"></div>
+   </div>
+   <div>
+    <div class="band">The Company</div>
+    <div class="sub" id="company-sub">&hellip;</div>
+    <div class="company" id="company"></div>
+   </div>
+  </div>
 
   <div class="note" id="note"></div>
   <div class="foot">
@@ -286,16 +296,20 @@ const esc  = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&
 const ROLE = {'friar-lawrence':'Friar Lawrence','lady-capulet':'Lady Capulet','prince-escalus':'Prince Escalus'};
 const pretty = k => ROLE[k] || String(k).split('-').map(w=>w[0].toUpperCase()+w.slice(1)).join(' ').replace(/\bOf\b/g,'of');
 
-function face(el,name){
-  const img = new Image();
-  img.onload = () => { el.textContent=''; el.style.backgroundImage=`url("${ART}${slug(name)}-card.jpg")`; };
-  img.src = `${ART}${slug(name)}-card.jpg`;
+/* (18 Dec 2026) the painted Company: each part's face cut from the book's own paintings (site/art/cast/<role>.jpg);
+   where a part has no painting yet, the Library card, and failing that the mark */
+const CAST = 'https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/art/cast/';
+function face(el,name,role){
+  const set = u => { el.textContent=''; el.style.backgroundImage=`url("${u}")`; };
+  const card = () => { const c = new Image(); c.onload = () => set(c.src); c.src = `${ART}${slug(name)}-card.jpg`; };
+  if (!role) return card();
+  const img = new Image(); img.onload = () => set(img.src); img.onerror = card; img.src = CAST + role + '.jpg';
 }
 function drawCompany(rows){
   const co = document.getElementById('company');
   co.innerHTML = rows.map(r => `
     <div class="member">
-      <div class="face" data-name="${esc(r[1])}">&#9672;</div>
+      <div class="face" data-name="${esc(r[1])}" data-role="${esc(r[3]||'')}">&#9672;</div>
       <div class="who">
         <div class="role">${esc(r[0])}</div>
         <div class="as">as played by</div>
@@ -303,7 +317,7 @@ function drawCompany(rows){
         <div class="dialect">${esc(r[2])}</div>
       </div>
     </div>`).join('');
-  co.querySelectorAll('.face').forEach(f => face(f, f.dataset.name));
+  co.querySelectorAll('.face').forEach(f => face(f, f.dataset.name, f.dataset.role));
   document.getElementById('company-sub').textContent = rows.length + ' voices, drawn from the Amenti ledger';
 }
 function open(ep){
@@ -317,7 +331,7 @@ Promise.all([
 ]).then(([cast, idx]) => {
   const roles = (cast.roles && cast.roles[WORK]) || {};
   drawCompany(Object.keys(roles).map(k =>
-    [pretty(k), roles[k].ledger_name, (roles[k].ledger||'').split('\u00b7')[0].trim()]));
+    [pretty(k), roles[k].ledger_name, (roles[k].ledger||'').split('\u00b7')[0].trim(), k]));
   const ch = idx.chapters || [];
   document.getElementById('ch-sub').textContent =
     ch.length + ' scenes \u00b7 ' + ch.filter(c=>c.status==='scripted').length + ' ready to hear';
@@ -334,11 +348,11 @@ Promise.all([
   });
   document.getElementById('note').innerHTML =
     'Verona is played by Italians, Juliet by Joan of Arc, and Shakespeare reads the Chorus and every stage direction; the small parts are doubled, as in his own company.' +
-    '<br>Faces appear where a plate exists; a mark stands in where one does not yet.';
+    '<br>The faces are taken from the book\u2019s own paintings; a mark stands in where a part has not been painted yet.';
 }).catch(() => {
   drawCompany([
     ['Chorus','William Shakespeare','English RP, golden and supple'],
-    ['Romeo','Romulus','archaic Latin, founding and fierce'],
+    ['Romeo','Romulus','Italian, young and impulsive','romeo'],
     ['Juliet','Saint Joan of Arc','medieval French, fervent and resolute'],
     ['Nurse','Sophia Loren','Italian, earthy and luminous'],
     ['Mercutio','Giacomo Casanova','Venetian Italian, charming and roguish'],
