@@ -303,8 +303,11 @@ function face(el,name,role){
   const set = u => { el.textContent=''; el.style.backgroundImage=`url("${u}")`; };
   const card = () => { const c = new Image(); c.onload = () => set(c.src); c.src = `${ART}${slug(name)}-card.jpg`; };
   if (!role) return card();
-  const img = new Image(); img.onload = () => set(img.src); img.onerror = card; img.src = CAST + role + '.jpg';
+  const go = file => { const img = new Image(); img.onload = () => set(img.src); img.onerror = card; img.src = CAST + file; };
+  FACES.then(f => go((f && f[role]) || role + '.jpg'));    /* 20 Dec: faces.json names a newer portrait (Romeo from his close-up) */
 }
+const FACES = fetch('https://ianingram.github.io/Amenti-Readings/romeo-and-juliet/faces.json?d=' + new Date().toISOString().slice(0, 13))
+  .then(r => r.ok ? r.json() : {}).catch(() => ({}));
 function drawCompany(rows){
   const co = document.getElementById('company');
   co.innerHTML = rows.map(r => `
