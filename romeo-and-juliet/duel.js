@@ -65,14 +65,17 @@
   }
 
   /* ── the duel ───────────────────────────────────────────────────────────── */
-  /* 20 Dec 2026 (Ian: "they are just puppets going back and forth… add some parries and blocks, thrusts — we have the
-     sword academy"). Each man now has a body that fences: a stance that widens and lunges, a sword arm and a blade that
-     move apart (so a parry turns the blade up, a block lifts it over the head), a rear arm for balance, footwork in and out
-     of measure. The bout is written as phrases — a beat and a thrust parried high, the riposte parried low, a cut caught
-     on a hanging block and bound, a thrust that falls short as the other steps back, a flurry — and every contact is a
-     star where the two blades actually cross, heard with the sword academy's recorded steel (cut short so nothing rings). */
-  var DECK = 403, A0 = 768, B0 = 796, HT = 11, BL = 9;  /* the bridge's walk, the two men, their height and blade in image px */
-  var t0 = performance.now(), glints = [], fired = {};
+  /* 20 Dec 2026, rewritten twice the same night (Ian: "puppets going back and forth"; then "a strike and a block, only two
+     moves… we can do better — silhouettes are on our side"). Two fencers with knees and elbows, a back arm, a cap (the
+     Capulet, with a feather) and a short cape (the Montague), tinted crimson and blue in the haze. A choreographer writes
+     the bout as it goes, a few seconds ahead, from a vocabulary of the rapier schools Mercutio mocks (Agrippa's guards,
+     Saviolo's stoccata and imbroccata, Capo Ferro's tempo): guard changes, steps, passes, hops out of measure; beats,
+     feints and disengages; lunging thrusts high and low; cuts from above and rising cuts from below; high, low, outside and
+     circular parries; the hanging block; binds and envelopments; ducking under a cut and stop-thrusting low; voiding back;
+     corps-à-corps with the blades locked high; a blade knocked flying and recovered; a salute and a beckon between bouts.
+     It never repeats exactly. With the Prologue, the fencing goes on in silence and a big exchange lands on each clash. */
+  var DECK = 403, HT = 11, BL = 9, LO = 712, HI = 846, MID = 782;      /* the bridge's walk and its ends, in image px */
+  var glints = [];
   var SND = 'https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/sound/rj-game-';
   var KIND = { clash: ['clash-0', 'clash-1', 'clash-2'], parry: ['parry-0', 'parry-1', 'parry-2'], beat: ['beat-0', 'beat-1', 'beat-2'],
                bind: ['bind'], air: ['thrust', 'whip-fast-1'] };
@@ -90,7 +93,7 @@
     var ctx = B.ctx(); if (!ctx) return; loadSounds(ctx);
     var list = KIND[kind] || KIND.clash, buf = BUFS[list[Math.floor(Math.random() * list.length)]]; if (!buf) return;
     var src = ctx.createBufferSource(), gn = ctx.createGain(), lp = ctx.createBiquadFilter(), t = ctx.currentTime;
-    src.buffer = buf; src.playbackRate.value = 0.9 + Math.random() * 0.25;      /* no two meetings of steel alike */
+    src.buffer = buf; src.playbackRate.value = 0.88 + Math.random() * 0.28;     /* no two meetings of steel alike */
     lp.type = 'lowpass'; lp.frequency.value = 3800;                             /* far off, across the water */
     var g = 0.2 * strength, hold = kind === 'bind' ? 0.35 : 0.06, tail = kind === 'air' ? 0.12 : 0.035;
     gn.gain.setValueAtTime(g, t); gn.gain.setValueAtTime(g, t + hold);
@@ -98,112 +101,277 @@
     src.connect(lp); lp.connect(gn); gn.connect(ctx.destination); src.start(t); src.stop(t + hold + tail * 8);
   }
 
-  /* poses: x (step from home, image px, + toward the other man), st (stance width), lg (lunge), cr (crouch),
-     aa (sword arm, radians above level), ba (blade, radians above level), ra (rear arm: 1 raised, 0 thrown back) */
-  var GUARD = { x: 0, st: 1, lg: 0, cr: 0.35, aa: 0.3, ba: 0.45, ra: 1 };
-  var FIELDS = Object.keys(GUARD);
-  function Bout() { this.A = {}; this.B = {}; this.cx = { A: 0, B: 0 }; this.hits = []; var me = this;
-    FIELDS.forEach(function (f) { me.A[f] = [[0, GUARD[f]]]; me.B[f] = [[0, GUARD[f]]]; }); }
-  Bout.prototype.key = function (w, t, o) {
-    var tr = this[w]; for (var f in o) { var a = tr[f]; while (a.length && a[a.length - 1][0] > t) a.pop(); a.push([t, o[f]]); } };
-  Bout.prototype.guard = function (w, t) { var o = {}; for (var f in GUARD) if (f !== 'x') o[f] = GUARD[f]; this.key(w, t, o); };
-  Bout.prototype.hold = function (w, t) { var o = {}, me = this; FIELDS.forEach(function (f) { o[f] = me.val(w, f, t); }); this.key(w, t, o); };
-  Bout.prototype.step = function (w, t, dx, d) {                     /* footwork: a bob down and up, the feet travel */
-    var x0 = this.cx[w]; this.cx[w] += dx;
-    this.key(w, t, { x: x0, cr: 0.35 }); this.key(w, t + d * 0.5, { cr: 0.5 }); this.key(w, t + d, { x: this.cx[w], cr: 0.35 }); };
-  Bout.prototype.thrust = function (w, t, reach) {                   /* chamber, lunge (the hit lands at t), recover */
-    this.guard(w, t - 0.32); this.key(w, t - 0.14, { aa: 0.12, ba: 0.12, lg: 0.05, ra: 1 });
-    this.key(w, t, { lg: reach || 1, aa: 0.04, ba: 0.02, cr: 0.6, ra: 0 });
-    this.key(w, t + 0.22, { lg: (reach || 1) * 0.9 }); this.guard(w, t + 0.55); this.key(w, t + 0.55, { lg: 0 }); };
-  Bout.prototype.parry = function (w, t, high) {                     /* the blade swept up (or down) across the line */
-    this.guard(w, t - 0.16);
-    this.key(w, t, high ? { aa: 0.8, ba: 1.4, cr: 0.45 } : { aa: -0.08, ba: -0.95, cr: 0.5 });
-    this.key(w, t + 0.18, high ? { aa: 0.75, ba: 1.3 } : { aa: -0.05, ba: -0.85 }); this.guard(w, t + 0.45); };
-  Bout.prototype.cut = function (w, t) {                             /* wound up over the head, brought down at t */
-    this.guard(w, t - 0.55); this.key(w, t - 0.2, { aa: 1.55, ba: 2.35, cr: 0.3, ra: 1 });
-    this.key(w, t, { aa: 0.35, ba: 0.05, lg: 0.45, cr: 0.5, ra: 0.4 }); this.guard(w, t + 0.5); this.key(w, t + 0.5, { lg: 0 }); };
-  Bout.prototype.block = function (w, t) {                           /* the hanging guard: blade lifted across over the head */
-    this.guard(w, t - 0.2); this.key(w, t - 0.02, { aa: 1.2, ba: 2.9, cr: 0.55 }); this.key(w, t + 0.2, { aa: 1.15, ba: 2.85 }); this.guard(w, t + 0.5); };
-  Bout.prototype.beat = function (w, t) {
-    this.guard(w, t - 0.12); this.key(w, t, { aa: 0.42, ba: 0.85 }); this.guard(w, t + 0.2); };
-  Bout.prototype.bind = function (t, d) {                            /* blades held together, pressed, then thrown off */
-    this.key('A', t, { aa: 0.5, ba: 0.95, cr: 0.5 }); this.key('B', t, { aa: 0.5, ba: 0.95, cr: 0.5 });
-    this.key('A', t + d, { aa: 0.6, ba: 1.05 }); this.key('B', t + d, { aa: 0.42, ba: 0.85 });
-    this.guard('A', t + d + 0.25); this.guard('B', t + d + 0.25); };
-  Bout.prototype.hit = function (t, kind, s) { this.hits.push([t, kind, s]); };
+  /* ── poses ──
+     x  where he stands (image px)       st  stance width        lg  lunge 0–1       cr  knees bent 0–1
+     lb  torso lean (+ in, − back)        hp  hop (in heights)    dk  duck 0–1
+     aa  upper arm above level            ea  forearm bend        ba  blade above level (all radians, toward the foe)
+     ra  back arm: 1 raised behind, 0 flung back low, −1 pushing forward */
+  var GUARD = { st: 1, lg: 0, cr: 0.35, lb: 0, hp: 0, dk: 0, aa: 0.2, ea: 0.35, ba: 0.42, ra: 1 };
+  var GUARDS = [GUARD,                                                               /* terza: hand by the waist, point up at him */
+    { aa: 0.95, ea: -0.65, ba: -0.12 },                                              /* seconda: hand high, point dropping at his face */
+    { aa: 0.32, ea: 0.18, ba: 0.32 },                                                /* quarta: hand in line */
+    { aa: -0.12, ea: 0.3, ba: 0.12 }];                                               /* low: the point at his knee */
+  var FIELDS = ['x'].concat(Object.keys(GUARD));
+  var FW = { A: 1, B: -1 };                                                          /* which way is forward for each */
   function ease(u) { return u * u * (3 - 2 * u); }
+  var seed = (Math.random() * 4294967296) >>> 0;                            /* the choreographer's own dice, so a rehearsal of an
+                                                                            exchange and its performance come out the same */
+  function R() { seed = (seed + 0x6D2B79F5) >>> 0; var t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  function rnd(a, b) { return a + R() * (b - a); }
+  function pick(a) { return a[Math.floor(R() * a.length)]; }
+
+  function Bout(xA, xB, t) {
+    var me = this; this.tr = { A: {}, B: {} }; this.cx = { A: xA, B: xB }; this.hits = []; this.end = t; this.hid = 0;
+    ['A', 'B'].forEach(function (w) { FIELDS.forEach(function (f) { me.tr[w][f] = [[t - 1, f === 'x' ? me.cx[w] : GUARD[f]]]; }); });
+  }
   Bout.prototype.val = function (w, f, t) {
-    var a = this[w][f], i = 0; while (i < a.length - 1 && a[i + 1][0] <= t) i++;
+    var a = this.tr[w][f], i = 0; while (i < a.length - 1 && a[i + 1][0] <= t) i++;
+    if (t <= a[0][0]) return a[0][1];
     if (i >= a.length - 1) return a[a.length - 1][1];
     var p = a[i], q = a[i + 1], u = (t - p[0]) / Math.max(1e-6, q[0] - p[0]);
     return p[1] + (q[1] - p[1]) * ease(Math.min(1, Math.max(0, u)));
   };
+  Bout.prototype.key = function (w, t, o) {                                         /* insert in time order (replace at the same time) */
+    for (var f in o) { var a = this.tr[w][f], i = a.length;
+      while (i > 0 && a[i - 1][0] > t + 1e-6) i--;
+      if (i > 0 && Math.abs(a[i - 1][0] - t) < 1e-6) a[i - 1] = [t, o[f]]; else a.splice(i, 0, [t, o[f]]); }
+  };
   Bout.prototype.pose = function (w, t) { var o = {}, me = this; FIELDS.forEach(function (f) { o[f] = me.val(w, f, t); }); return o; };
+  Bout.prototype.snap = function () { var s = { cx: { A: this.cx.A, B: this.cx.B }, hits: this.hits.length, end: this.end, seed: seed, tr: { A: {}, B: {} } }, me = this;
+    ['A', 'B'].forEach(function (w) { FIELDS.forEach(function (f) { s.tr[w][f] = me.tr[w][f].slice(); }); }); return s; };
+  Bout.prototype.back = function (s) { seed = s.seed; this.cx = { A: s.cx.A, B: s.cx.B }; this.hits.length = s.hits; this.end = s.end; this.tr = s.tr; };
+  Bout.prototype.cut = function (T) {                                               /* drop everything planned after T */
+    var me = this;
+    ['A', 'B'].forEach(function (w) { FIELDS.forEach(function (f) {
+      var v = me.val(w, f, T), a = me.tr[w][f]; while (a.length > 1 && a[a.length - 1][0] > T) a.pop(); a.push([T, v]); });
+      me.cx[w] = me.val(w, 'x', T); });
+    this.hits = this.hits.filter(function (h) { return h.t <= T; }); this.end = T;
+  };
+  Bout.prototype.prune = function (T) {
+    var me = this;
+    ['A', 'B'].forEach(function (w) { FIELDS.forEach(function (f) { var a = me.tr[w][f]; while (a.length > 2 && a[1][0] < T) a.shift(); }); });
+    this.hits = this.hits.filter(function (h) { return h.t > T - 1; });
+  };
+  Bout.prototype.hit = function (t, kind, s, big) { this.hits.push({ t: t, kind: kind, s: s, big: !!big, id: ++this.hid + ':' + t.toFixed(3) }); };
 
-  /* the bout on its own, looped (12.4 s) */
-  var LOOP = 12.4, bout = new Bout();
-  (function (b) {
-    b.step('A', 0.4, 3, 0.4); b.step('B', 0.55, -2, 0.4);                         /* A comes into measure, B gives a little */
-    b.beat('A', 1.2); b.hit(1.2, 'beat', 0.55);                                   /* a beat on his blade… */
-    b.thrust('A', 1.55); b.parry('B', 1.55, true); b.hit(1.55, 'parry', 0.75);     /* …the thrust, parried high */
-    b.thrust('B', 1.98, 0.85); b.parry('A', 1.98, false); b.hit(1.98, 'parry', 0.65);   /* the riposte, parried low */
-    b.step('A', 2.55, -3, 0.45); b.step('B', 2.75, -2, 0.4); b.step('B', 3.2, -2, 0.35);  /* apart; B presses */
-    b.cut('B', 3.95); b.block('A', 3.95); b.hit(3.95, 'clash', 1.0);              /* a cut caught on the hanging guard */
-    b.bind(4.08, 0.4); b.hit(4.1, 'bind', 0.45);                                  /* bound, pressed, thrown off */
-    b.thrust('A', 5.05, 0.9); b.step('B', 4.75, 5, 0.3); b.hit(5.05, 'air', 0.5);  /* a thrust that falls short: B is out of measure */
-    b.step('A', 5.8, 2, 0.45); b.step('B', 6.0, -3, 0.45);                        /* they circle back in */
-    b.thrust('B', 6.85); b.parry('A', 6.85, true); b.hit(6.85, 'parry', 0.75);
-    b.cut('A', 7.3); b.block('B', 7.3); b.hit(7.3, 'clash', 0.9);                 /* the riposte a cut, blocked */
-    b.thrust('A', 7.85, 0.9); b.parry('B', 7.85, false); b.hit(7.85, 'parry', 0.55);   /* a flurry */
-    b.thrust('B', 8.2, 0.9); b.parry('A', 8.2, true); b.hit(8.2, 'parry', 0.6);
-    b.cut('A', 8.7); b.block('B', 8.7); b.hit(8.7, 'clash', 1.0);
-    b.step('A', 9.3, -b.cx.A, 0.6); b.step('B', 9.45, -b.cx.B, 0.6);               /* they break, back to their ground */
-    b.guard('A', 10.2); b.guard('B', 10.2); b.hold('A', LOOP); b.hold('B', LOOP);
-  })(bout);
-
-  /* with the Prologue: footwork and feints in silence, and on each of its clashes a cut and a block landing on the sound */
-  var proBout = null, proFor = null;
-  function makePro(cl) {
-    var b = new Bout(), prev = 0;
-    cl.forEach(function (c, k) {
-      var A = k % 2 ? 'B' : 'A', D = k % 2 ? 'A' : 'B';
-      if (c - prev > 5) {                                                         /* the space between: circle, a feint, back */
-        var m = prev + (c - prev) * 0.3;
-        b.step(A, m, 3, 0.5); b.step(D, m + 0.2, -2, 0.5);
-        b.thrust(D, m + 1.6, 0.6); b.step(A, m + 1.3, -2, 0.35);                 /* a feint that falls short (no steel meets) */
-        b.step(D, m + 2.6, 2, 0.5); b.step(A, c - 1.6, 1, 0.4);
-      }
-      b.cut(A, c); b.block(D, c); b.hit(c, 'clash', 1);                           /* lands on the clash you hear */
-      b.bind(c + 0.12, 0.45);
-      b.step('A', c + 1.0, -b.cx.A, 0.6); b.step('B', c + 1.1, -b.cx.B, 0.6);
-      prev = c + 1.8;
-    });
-    return b;
+  /* ── the vocabulary ── (w = who, t = the moment that matters) */
+  var V = {
+    guard: function (b, w, t, g) { var o = {}, k; for (k in GUARD) o[k] = GUARD[k]; if (g) for (k in g) o[k] = g[k]; b.key(w, t, o); },
+    step: function (b, w, t, dx, d) {                                      /* footwork: dx forward (+) or back (−) */
+      var x0 = b.cx[w], x1 = Math.max(LO, Math.min(HI, x0 + FW[w] * dx)); b.cx[w] = x1;
+      b.key(w, t, { x: x0, cr: 0.35 }); b.key(w, t + d * 0.5, { cr: 0.52, st: dx > 0 ? 1.15 : 0.85 }); b.key(w, t + d, { x: x1, cr: 0.35, st: 1 }); },
+    pass: function (b, w, t, dx, d) {                                      /* a passing step: the back foot comes through */
+      var x0 = b.cx[w], x1 = Math.max(LO, Math.min(HI, x0 + FW[w] * dx)); b.cx[w] = x1;
+      b.key(w, t, { x: x0, st: 1 }); b.key(w, t + d * 0.5, { st: 0.15, cr: 0.25 }); b.key(w, t + d, { x: x1, st: 1, cr: 0.35 }); },
+    hop: function (b, w, t, dx) {                                          /* a jump back out of measure */
+      var x0 = b.cx[w], x1 = Math.max(LO, Math.min(HI, x0 - FW[w] * dx)); b.cx[w] = x1;
+      b.key(w, t, { x: x0, hp: 0, cr: 0.5 }); b.key(w, t + 0.16, { hp: 0.22, cr: 0.2 }); b.key(w, t + 0.34, { x: x1, hp: 0, cr: 0.55 }); b.key(w, t + 0.55, { cr: 0.35 }); },
+    thrust: function (b, w, t, high, reach) {                              /* chamber, lunge (lands at t), recover */
+      reach = reach || 1;
+      b.key(w, t - 0.17, { aa: 0.18, ea: 0.12, ba: 0.12, lg: 0.04, ra: 1 });
+      b.key(w, t, { lg: reach, aa: high ? 0.28 : -0.06, ea: 0, ba: high ? 0.05 : -0.14, cr: 0.6, ra: 0, lb: 0.05 });
+      b.key(w, t + 0.2, { lg: reach * 0.92 }); V.guard(b, w, t + 0.55); },
+    imbroccata: function (b, w, t) {                                       /* the thrust that falls from above the hand */
+      b.key(w, t - 0.2, { aa: 1.05, ea: -0.5, ba: 0.1, lg: 0.05, ra: 1 });
+      b.key(w, t, { lg: 0.95, aa: 0.55, ea: -0.45, ba: -0.18, cr: 0.6, ra: 0 }); b.key(w, t + 0.2, { lg: 0.85 }); V.guard(b, w, t + 0.55); },
+    feint: function (b, w, t) {                                            /* half a thrust, the point dips under, comes up */
+      b.key(w, t, { lg: 0.3, aa: 0.12, ea: 0.05, ba: 0.08 }); b.key(w, t + 0.14, { ba: -0.45, ea: -0.25 }); b.key(w, t + 0.28, { ba: 0.1, ea: 0.05 }); },
+    cutDown: function (b, w, t) {                                          /* fendente: wound up over the head, down at t */
+      b.key(w, t - 0.5, { aa: 0.2, ea: 0.35, ba: 0.42 }); b.key(w, t - 0.22, { aa: 1.5, ea: 0.6, ba: 2.45, cr: 0.3, ra: 1, lb: -0.05 });
+      b.key(w, t, { aa: 0.3, ea: -0.1, ba: -0.22, lg: 0.45, cr: 0.55, ra: 0.5, lb: 0.1 }); V.guard(b, w, t + 0.5); },
+    cutRise: function (b, w, t) {                                          /* a rising cut from below and behind */
+      b.key(w, t - 0.24, { aa: -0.25, ea: -0.5, ba: -2.8, cr: 0.55, ra: 1 });
+      b.key(w, t, { aa: 0.45, ea: 0.1, ba: 0.55, lg: 0.35, cr: 0.45, ra: 0.6 }); V.guard(b, w, t + 0.45); },
+    parry: function (b, w, t, kind) {                                      /* high, low, out (quarta), round (circular) */
+      var P = { high: { aa: 0.82, ea: 0.5, ba: 1.45, cr: 0.45 }, low: { aa: -0.1, ea: 0.1, ba: -0.95, cr: 0.5 },
+                out: { aa: 0.36, ea: 0.5, ba: 1.0, lb: -0.06 }, round: { aa: 0.6, ea: 0.4, ba: 1.25 } }[kind || 'high'];
+      V.guard(b, w, t - 0.2);
+      if (kind === 'round') { b.key(w, t - 0.14, { ba: -0.35 }); b.key(w, t - 0.07, { ba: 0.6 }); }
+      b.key(w, t, P); var h = {}; for (var k in P) h[k] = P[k] * 0.93; b.key(w, t + 0.16, h); V.guard(b, w, t + 0.45); },
+    block: function (b, w, t) {                                            /* the hanging guard, the blade across over the head */
+      V.guard(b, w, t - 0.22); b.key(w, t - 0.03, { aa: 1.2, ea: 0.5, ba: 2.92, cr: 0.55, lb: -0.04 });
+      b.key(w, t + 0.2, { aa: 1.12, ea: 0.45, ba: 2.85 }); V.guard(b, w, t + 0.52); },
+    duck: function (b, w, t, d) { b.key(w, t - 0.12, { dk: 0 }); b.key(w, t, { dk: 1, cr: 0.95, aa: 0.05, ea: 0.2, ba: 0.25, ra: 0.6 }); b.key(w, t + (d || 0.3), { dk: 0.8 }); },
+    voidBack: function (b, w, t) {                                         /* the body swayed back out of the point's way */
+      var x0 = b.cx[w], x1 = Math.max(LO, Math.min(HI, x0 - FW[w] * 2.5)); b.cx[w] = x1;
+      b.key(w, t - 0.12, { lb: 0, x: x0 }); b.key(w, t, { lb: -0.55, cr: 0.55, x: x1, ra: 1 }); b.key(w, t + 0.4, { lb: 0, cr: 0.35 }); },
+    beat: function (b, w, t, strong) { V.guard(b, w, t - 0.12); b.key(w, t, { aa: 0.45, ea: 0.3, ba: strong ? 1.1 : 0.82 }); V.guard(b, w, t + 0.22); },
+    flung: function (b, w, t) {                                            /* his blade knocked away high */
+      b.key(w, t + 0.04, { aa: 1.35, ea: 0.95, ba: 2.3, ra: 1, lb: -0.18 }); V.guard(b, w, t + 0.6); },
+    salute: function (b, w, t) {                                           /* the blade before the face, then whipped down */
+      b.key(w, t, { aa: 0.9, ea: 1.65, ba: 1.57, cr: 0.15, st: 0.8 }); b.key(w, t + 0.55, { aa: 0.9, ea: 1.6, ba: 1.55 });
+      b.key(w, t + 0.8, { aa: -0.35, ea: 0.05, ba: -0.75 }); V.guard(b, w, t + 1.3); },
+    beckon: function (b, w, t) {                                           /* the point lowered, the free hand waves him in */
+      b.key(w, t, { ba: -0.55, aa: -0.2, ra: -0.6 }); b.key(w, t + 0.25, { ra: -0.2 }); b.key(w, t + 0.5, { ra: -0.7 }); b.key(w, t + 0.75, { ra: -0.25 }); V.guard(b, w, t + 1.1); }
+  };
+  function other(w) { return w === 'A' ? 'B' : 'A'; }
+  function into(b, X, t, want, d) {                                        /* the attacker closes (or opens) to a distance */
+    var dist = (b.cx.B - b.cx.A), dx = dist - want;
+    if (Math.abs(dx) < 1.5) return t;
+    d = d || Math.min(0.8, 0.3 + Math.abs(dx) * 0.04);
+    if (Math.abs(dx) > 7) { V.pass(b, X, t, dx, d * 1.2); return t + d * 1.2; }
+    V.step(b, X, t, dx, d); return t + d;
   }
 
-  function figure(m, home, p, facing, alpha) {
-    var c = m.c, h = HT * c, X = m.x(home + facing * p.x), Yf = m.y(DECK), f = facing;
-    var bk = { x: X - f * h * 0.22 * p.st, y: Yf }, fr = { x: X + f * h * (0.22 * p.st + 0.62 * p.lg), y: Yf };
-    var hip = { x: X + f * h * (0.04 + 0.3 * p.lg), y: Yf - h * (0.5 - 0.1 * p.cr - 0.12 * p.lg) };
-    var lean = 0.12 + 0.45 * p.lg;
-    var nk = { x: hip.x + f * h * 0.36 * lean, y: hip.y - h * 0.36 * (1 - lean * 0.35) };
-    var sh = { x: nk.x, y: nk.y + h * 0.06 };
-    var hand = { x: sh.x + f * Math.cos(p.aa) * h * 0.42, y: sh.y - Math.sin(p.aa) * h * 0.42 };
+  /* ── exchanges: each returns its end time, and m = the moment of its main contact ── */
+  var EX = {
+    riposte: function (b, X, t) {                                          /* (beat) thrust · parry · riposte · parry (· counter) */
+      var Y = other(X), hi = R() < 0.5; t = into(b, X, t, rnd(23, 25)) + rnd(0.15, 0.4);
+      if (R() < 0.5) { V.beat(b, X, t); b.hit(t, 'beat', 0.55); t += 0.3; }
+      V.thrust(b, X, t, hi); V.parry(b, Y, t, hi ? 'high' : 'low'); b.hit(t, 'parry', 0.75); var m = t;
+      var hi2 = R() < 0.5; t += rnd(0.38, 0.5);
+      V.thrust(b, Y, t, hi2, 0.85); V.parry(b, X, t, hi2 ? 'out' : 'low'); b.hit(t, 'parry', 0.65);
+      if (R() < 0.55) { t += 0.42; V.cutDown(b, X, t); V.block(b, Y, t); b.hit(t, 'clash', 0.9); }
+      return { end: t + 0.6, m: m };
+    },
+    feint: function (b, X, t) {                                            /* feint, he answers it, disengage, thrust — he steps back */
+      var Y = other(X); t = into(b, X, t, 25) + rnd(0.2, 0.4);
+      V.feint(b, X, t); V.parry(b, Y, t + 0.12, 'high'); t += 0.42;
+      V.step(b, Y, t - 0.25, -4, 0.35); V.thrust(b, X, t, false, 1); b.hit(t, 'air', 0.45);
+      if (R() < 0.5) { t += 0.55; V.beckon(b, Y, t); return { end: t + 1.2, m: t }; }
+      return { end: t + 0.6, m: t };
+    },
+    bind: function (b, X, t) {                                             /* cut, hanging block, bind, thrown off, low thrust, low parry */
+      var Y = other(X); t = into(b, X, t, 22) + rnd(0.2, 0.35);
+      V.cutDown(b, X, t); V.block(b, Y, t); b.hit(t, 'clash', 1.0, true); var m = t;
+      b.key(X, t + 0.14, { aa: 0.55, ea: 0.4, ba: 1.0, cr: 0.5 }); b.key(Y, t + 0.14, { aa: 0.55, ea: 0.4, ba: 1.0, cr: 0.5 });
+      b.key(X, t + 0.6, { aa: 0.62, ea: 0.45, ba: 1.1 }); b.key(Y, t + 0.6, { aa: 0.45, ea: 0.3, ba: 0.85 }); b.hit(t + 0.16, 'bind', 0.45);
+      V.guard(b, X, t + 0.85); V.guard(b, Y, t + 0.85); t += 1.1;
+      V.thrust(b, Y, t, false, 0.9); V.parry(b, X, t, 'low'); b.hit(t, 'parry', 0.6);
+      return { end: t + 0.6, m: m };
+    },
+    under: function (b, X, t) {                                            /* rising cut parried low · high thrust · he ducks under, stop-thrusts low · void */
+      var Y = other(X); t = into(b, X, t, 23) + rnd(0.15, 0.35);
+      V.cutRise(b, X, t); V.parry(b, Y, t, 'low'); b.hit(t, 'parry', 0.7); var m = t; t += 0.48;
+      V.thrust(b, X, t, true, 0.9); V.duck(b, Y, t, 0.35); b.hit(t, 'air', 0.4);
+      t += 0.32; V.thrust(b, Y, t, false, 0.8); b.key(Y, t, { dk: 0.6 }); V.voidBack(b, X, t); b.hit(t, 'air', 0.35);
+      b.key(Y, t + 0.5, { dk: 0 });
+      return { end: t + 0.7, m: m };
+    },
+    press: function (b, X, t) {                                            /* he drives him back along the bridge, then is stopped */
+      var Y = other(X), n = 2 + Math.floor(R() * 2), m = t; t = into(b, X, t, 24) + 0.2;
+      for (var i = 0; i < n; i++) {
+        var hi = (i % 2 === 0) === (R() < 0.7);
+        V.step(b, X, t - 0.38, 3.5, 0.3); V.step(b, Y, t - 0.34, -3.5, 0.3);
+        if (R() < 0.3) V.imbroccata(b, X, t); else V.thrust(b, X, t, hi, 0.85);
+        V.parry(b, Y, t, hi ? 'high' : 'low'); b.hit(t, 'parry', 0.6 + i * 0.08); if (i === 0) m = t; t += 0.62;
+      }
+      V.thrust(b, Y, t, true, 0.9); V.parry(b, X, t, 'round'); b.hit(t, 'parry', 0.75);
+      return { end: t + 0.6, m: m };
+    },
+    corps: function (b, X, t) {                                            /* in close, blades locked high, shoved apart */
+      var Y = other(X); t = into(b, X, t, 15, 0.45) + 0.12;
+      ['A', 'B'].forEach(function (w) { b.key(w, t - 0.1, { aa: 0.7, ea: 0.4, ba: 1.5 }); b.key(w, t, { aa: 1.05, ea: 0.45, ba: 1.95, ra: -1, cr: 0.5, lb: 0.15 }); });
+      b.hit(t, 'clash', 1.0, true); b.hit(t + 0.15, 'bind', 0.55);
+      ['A', 'B'].forEach(function (w) { b.key(w, t + 0.55, { aa: 1.0, ea: 0.4, ba: 1.9, ra: -1, lb: 0.2 }); });
+      V.hop(b, 'A', t + 0.65, 5); V.hop(b, 'B', t + 0.67, 5);
+      V.guard(b, 'A', t + 1.0); V.guard(b, 'B', t + 1.0);
+      return { end: t + 1.3, m: t };
+    },
+    disarm: function (b, X, t) {                                           /* a strong beat knocks his blade up; he hops clear, recovers */
+      var Y = other(X); t = into(b, X, t, 22) + rnd(0.2, 0.35);
+      V.beat(b, X, t, true); V.flung(b, Y, t); b.hit(t, 'clash', 1.0, true); var m = t;
+      V.hop(b, Y, t + 0.12, 4.5); t += 0.5; V.thrust(b, X, t, true, 1.0); V.parry(b, Y, t + 0.02, 'high'); b.hit(t + 0.02, 'parry', 0.7);
+      return { end: t + 0.7, m: m };
+    },
+    circle: function (b, X, t, dur) {                                      /* measure: footwork, guard changes, no steel */
+      var Y = other(X), end = t + (dur || rnd(1.0, 2.2)), tt = t;
+      while (tt < end - 0.45) {
+        var w = R() < 0.5 ? X : Y, d = rnd(0.3, 0.45), dist = b.cx.B - b.cx.A;
+        var dx = dist < 22 ? -rnd(2, 4) : dist > 32 ? rnd(2, 4) : rnd(-3, 3);
+        if (tt + d > end) break;
+        V.step(b, w, tt, dx, d); if (R() < 0.35) V.guard(b, w, tt + d * 0.5, pick(GUARDS));
+        tt += d + rnd(0.05, 0.3);
+      }
+      return { end: end, m: t };
+    },
+    rest: function (b, X, t) {                                             /* break apart, a salute, en garde */
+      var Y = other(X); V.step(b, X, t, -(b.cx.B - b.cx.A < 30 ? 4 : 1), 0.45); V.step(b, Y, t + 0.1, -4, 0.45);
+      V.salute(b, R() < 0.5 ? X : Y, t + 0.6); if (R() < 0.5) V.salute(b, X === 'A' ? 'B' : 'A', t + 0.75);
+      return { end: t + 2.2, m: t };
+    }
+  };
+  var FREE = [['riposte', 5], ['feint', 2], ['bind', 3], ['under', 3], ['press', 3], ['corps', 1.5], ['disarm', 1.5], ['circle', 2.5], ['rest', 0.7]];
+  var BIG = ['bind', 'corps', 'disarm', 'riposte'];
+  function choose(list) { var s = 0, i; for (i = 0; i < list.length; i++) s += list[i][1]; var r = R() * s;
+    for (i = 0; i < list.length; i++) { r -= list[i][1]; if (r <= 0) return list[i][0]; } return list[0][0]; }
+  function attacker(b) {                                                   /* keep the pair on the bridge: press toward the middle */
+    var mid = (b.cx.A + b.cx.B) / 2;
+    if (mid > MID + 18) return 'B'; if (mid < MID - 18) return 'A'; return R() < 0.5 ? 'A' : 'B';
+  }
+  var bout = null, musts = [], mustKey = '', lastSalute = 0;
+  function plan(now) {                                                     /* write the bout ahead of the clock */
+    while (bout.end < now + 6) {
+      var t = bout.end + rnd(0.05, 0.35), X = attacker(bout);
+      var next = musts.filter(function (c) { return c > t; })[0];
+      if (next !== undefined && next - t < 7) {                              /* a clash of the sonnet is coming: be there for it */
+        var name = pick(BIG), s = bout.snap(), lead = EX[name](bout, X, t).m - t; bout.back(s);
+        if (next - lead < t) { name = 'corps'; s = bout.snap(); lead = EX.corps(bout, X, t).m - t; bout.back(s); }
+        if (next - lead >= t) {
+          var tc = next - lead - 0.6;
+          if (tc - t > 0.4) bout.end = EX.circle(bout, X, t, tc - t).end; else tc = t;
+          s = bout.snap(); var lead2 = EX[name](bout, X, tc).m - tc; bout.back(s);   /* measure again from where they now stand */
+          var r = EX[name](bout, X, Math.max(tc, next - lead2)); bout.end = r.end;
+          musts = musts.filter(function (c) { return c !== next; });
+          bout.hits.forEach(function (h) { if (Math.abs(h.t - r.m) < 1e-3) h.big = true; });
+          continue;
+        }
+        musts = musts.filter(function (c) { return c !== next; });          /* too close to make: let it pass */
+      }
+      var nm = choose(FREE);
+      if (nm === 'rest' && t - lastSalute < 25) nm = 'circle';
+      if (nm === 'rest') lastSalute = t;
+      var s2 = bout.snap(), r2 = EX[nm](bout, X, t);
+      if (next !== undefined && r2.end > next - 0.8) { bout.back(s2); r2 = EX.circle(bout, X, t, Math.max(0.6, Math.min(2, next - t - 6))); }
+      bout.end = r2.end;
+    }
+    bout.prune(now - 2);
+  }
+
+  function leg(hx, hy, fx, fy, L, f) {                                     /* two bones: the knee bends toward the foe */
+    var dx = fx - hx, dy = fy - hy, d = Math.sqrt(dx * dx + dy * dy), mx = (hx + fx) / 2, my = (hy + fy) / 2;
+    var k = d < 2 * L ? Math.sqrt(L * L - d * d / 4) : 0, nx = -dy / (d || 1), ny = dx / (d || 1);
+    if (nx * f < 0) { nx = -nx; ny = -ny; }
+    return { x: mx + nx * k, y: my + ny * k };
+  }
+  function figure(m, p, w, alpha, now, vx) {
+    var c = m.c, h = HT * c, f = FW[w], X = m.x(p.x), Yf = m.y(DECK) - p.hp * h;
+    var bk = { x: X - f * h * (0.2 * p.st + 0.04 * p.lg), y: Yf }, fr = { x: X + f * h * (0.2 * p.st + 0.55 * p.lg), y: Yf };
+    var hip = { x: X + f * h * (0.02 + 0.28 * p.lg - 0.05 * p.dk), y: Yf - h * (0.5 - 0.1 * p.cr - 0.1 * p.lg - 0.1 * p.dk) };
+    var tilt = 0.1 + 0.5 * p.lg + p.lb + 0.55 * p.dk;
+    var nk = { x: hip.x + f * h * 0.36 * Math.sin(tilt), y: hip.y - h * 0.36 * Math.cos(tilt) };
+    var hd = { x: nk.x + f * h * 0.06 * Math.sin(tilt), y: nk.y - h * 0.11 };
+    var sh = { x: nk.x - f * h * 0.01, y: nk.y + h * 0.05 };
+    var el = { x: sh.x + f * Math.cos(p.aa) * h * 0.22, y: sh.y - Math.sin(p.aa) * h * 0.22 };
+    var hand = { x: el.x + f * Math.cos(p.aa + p.ea) * h * 0.22, y: el.y - Math.sin(p.aa + p.ea) * h * 0.22 };
     var tip = { x: hand.x + f * Math.cos(p.ba) * BL * c, y: hand.y - Math.sin(p.ba) * BL * c };
-    var rr = { x: sh.x - f * h * (0.12 + 0.2 * (1 - p.ra)), y: sh.y - h * (0.26 * p.ra - 0.06 * (1 - p.ra)) };   /* rear hand */
-    g.save(); g.globalAlpha = alpha * 0.85; g.filter = 'blur(0.35px)';                       /* softened into the morning haze */
-    g.strokeStyle = 'rgba(38,30,27,.9)'; g.fillStyle = 'rgba(38,30,27,.9)'; g.lineCap = 'round'; g.lineJoin = 'round';
-    g.lineWidth = Math.max(1, h * 0.12);
-    var kf = { x: (hip.x + fr.x) / 2 + f * h * 0.05, y: (hip.y + Yf) / 2 - h * 0.03 }, kb = { x: (hip.x + bk.x) / 2 - f * h * 0.02, y: (hip.y + Yf) / 2 };
-    g.beginPath(); g.moveTo(bk.x, bk.y); g.lineTo(kb.x, kb.y); g.lineTo(hip.x, hip.y); g.lineTo(kf.x, kf.y); g.lineTo(fr.x, fr.y); g.stroke();   /* the legs */
+    var ra = p.ra, rv = ra >= 0 ? { x: -0.95 + 0.4 * ra, y: 0.25 - 1.08 * ra } : { x: -0.95 * (1 + ra) + 0.85 * -ra, y: 0.25 * (1 + ra) + 0.05 * -ra };
+    var rn = Math.sqrt(rv.x * rv.x + rv.y * rv.y) || 1, re = { x: sh.x + f * rv.x / rn * h * 0.17 - f * h * 0.02, y: sh.y + rv.y / rn * h * 0.17 + h * 0.02 };
+    var rh = { x: re.x + f * rv.x / rn * h * 0.17, y: re.y + rv.y / rn * h * 0.15 - (ra > 0.5 ? h * 0.05 : 0) };
+    var kf = leg(hip.x, hip.y, fr.x, fr.y, h * 0.27, f), kb = leg(hip.x, hip.y, bk.x, bk.y, h * 0.27, f);
+    var ink = w === 'A' ? 'rgba(28,32,46,.92)' : 'rgba(50,25,23,.92)';     /* Montague blue, Capulet crimson, in the haze */
+    g.save(); g.globalAlpha = alpha * 0.86; g.filter = 'blur(0.3px)';
+    g.strokeStyle = ink; g.fillStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round';
+    if (w === 'A') {                                                       /* the Montague's short cape, flying with his moves */
+      var fl = Math.max(-1, Math.min(1, -vx * 0.08)) + Math.sin(now / 260) * 0.12;
+      g.beginPath(); g.moveTo(sh.x, sh.y - h * 0.02); g.lineTo(sh.x - f * h * (0.16 + 0.12 * Math.abs(fl)), sh.y + h * (0.26 - 0.1 * fl));
+      g.lineTo(hip.x - f * h * 0.05, hip.y - h * 0.04); g.closePath(); g.globalAlpha = alpha * 0.6; g.fill(); g.globalAlpha = alpha * 0.86;
+    }
+    g.lineWidth = Math.max(1, h * 0.11);
+    g.beginPath(); g.moveTo(bk.x, bk.y); g.lineTo(kb.x, kb.y); g.lineTo(hip.x, hip.y); g.lineTo(kf.x, kf.y); g.lineTo(fr.x, fr.y); g.stroke();   /* legs */
     g.lineWidth = Math.max(1.2, h * 0.17);
-    g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(nk.x, nk.y); g.stroke();                                               /* the body */
-    g.beginPath(); g.arc(nk.x + f * h * 0.02, nk.y - h * 0.11, Math.max(1, h * 0.1), 0, 6.283); g.fill();                 /* the head */
-    g.lineWidth = Math.max(0.8, h * 0.08);
-    g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(rr.x, rr.y); g.stroke();                                                  /* the rear arm */
-    g.lineWidth = Math.max(0.8, h * 0.09);
-    g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(hand.x, hand.y); g.stroke();                                              /* the sword arm */
-    g.strokeStyle = 'rgba(214,204,194,.62)'; g.lineWidth = Math.max(0.6, h * 0.035);
+    g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(nk.x, nk.y); g.stroke();                                              /* body */
+    g.beginPath(); g.arc(hd.x, hd.y, Math.max(1, h * 0.095), 0, 6.283); g.fill();                                          /* head */
+    g.lineWidth = Math.max(0.7, h * 0.05);
+    g.beginPath(); g.moveTo(hd.x - h * 0.13, hd.y - h * 0.07); g.lineTo(hd.x + h * 0.13, hd.y - h * 0.07); g.stroke();     /* hat brim */
+    if (w === 'B') { g.beginPath(); g.moveTo(hd.x - f * h * 0.02, hd.y - h * 0.1); g.quadraticCurveTo(hd.x - f * h * 0.12, hd.y - h * 0.26, hd.x - f * h * 0.24, hd.y - h * 0.16); g.stroke(); }  /* his feather */
+    g.lineWidth = Math.max(0.7, h * 0.075);
+    g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(re.x, re.y); g.lineTo(rh.x, rh.y); g.stroke();                           /* back arm */
+    g.lineWidth = Math.max(0.8, h * 0.085);
+    g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(el.x, el.y); g.lineTo(hand.x, hand.y); g.stroke();                        /* sword arm */
+    var px = -Math.sin(p.ba) * f, py = -Math.cos(p.ba);                                                                     /* across the blade */
+    g.beginPath(); g.moveTo(hand.x + px * h * 0.07, hand.y + py * h * 0.07); g.lineTo(hand.x - px * h * 0.07, hand.y - py * h * 0.07); g.stroke();  /* the guard */
+    g.strokeStyle = 'rgba(216,206,196,.66)'; g.lineWidth = Math.max(0.6, h * 0.035);
     g.beginPath(); g.moveTo(hand.x, hand.y); g.lineTo(tip.x, tip.y); g.stroke();                                           /* the blade */
     g.restore();
     return { hand: hand, tip: tip };
@@ -218,6 +386,36 @@
     }
     return best;
   }
+  var fired = {}, prevX = { A: 0, B: 0 }, prevT = 0;
+  function duel(m3, now, vis) {
+    var T = now / 1000;
+    if (!bout) { bout = new Bout(MID - 14, MID + 14, T); V.salute(bout, 'A', T + 0.3); V.salute(bout, 'B', T + 0.45); bout.end = T + 2; lastSalute = T; }
+    /* the Prologue's clashes on this clock */
+    var B = window.RJ_BED, pro = B && B.prologue && B.prologue(), cl = pro ? B.clashes() : [];
+    var k = cl.map(function (c) { return c.toFixed(2); }).join(',');
+    if (k !== mustKey) {
+      mustKey = k;
+      if (cl.length) { var off = T - B.ctx().currentTime; musts = cl.map(function (c) { return c + off; }).filter(function (c) { return c > T + 1.2; });
+        bout.cut(T + 0.6); }
+      else musts = [];
+    }
+    plan(T);
+    var pa = bout.pose('A', T), pb = bout.pose('B', T), dt = Math.max(1e-3, T - prevT);
+    var va = (pa.x - prevX.A) / dt, vb = (pb.x - prevX.B) / dt; prevX = { A: pa.x, B: pb.x }; prevT = T;
+    var a_ = figure(m3, pa, 'A', vis, now, va), b_ = figure(m3, pb, 'B', vis, now, vb);
+    bout.hits.forEach(function (h) {
+      if (T >= h.t && T < h.t + 0.25 && !fired[h.id]) {
+        fired[h.id] = 1;
+        var pt = h.kind === 'air' ? null : meet(a_, b_);
+        if (pt) glints.push({ x: pt.x, y: pt.y, t: 0, life: h.big ? 0.65 : h.kind === 'bind' ? 0.5 : h.kind === 'clash' ? 0.45 : 0.24,
+                              r: (h.big && pro ? 5.4 : h.kind === 'clash' ? 4.0 : 2.3) * Math.max(0.8, m3.c), a: (pro && !h.big ? 0.55 : Math.min(1, h.s + 0.2)) * vis });
+        if (pro && h.big) (window.RJ_DUEL_LOG = window.RJ_DUEL_LOG || []).push({ at: h.t, drawn: T });
+        if (!pro) hear(h.kind, h.s);
+      }
+    });
+    return { a: a_, b: b_ };
+  }
+
   function star(x, y, r, a) {
     g.save(); g.globalCompositeOperation = 'lighter';
     var gr = g.createRadialGradient(x, y, 0, x, y, r * 2.2);
@@ -249,29 +447,9 @@
     var B = window.RJ_BED, pro = B && B.prologue && B.prologue();
     if (pro) vis = Math.max(vis, 0.85);                                          /* the sonnet calls them out early if need be */
     if (vis > 0) {
-      var bt, tt, cyc;
-      if (pro) {                                                               /* the sonnet's clock */
-        var cl = B.clashes(), base = B.start ? B.start() : cl[0] - 5 * (4 * 60 / 76) - 3 * 60 / 76;   /* the first clash is beat 4 of bar 6 */
-        var key = base.toFixed(3);
-        if (proFor !== key) { proFor = key; proBout = makePro(cl.map(function (c) { return c - base; })); }
-        bt = proBout; tt = B.ctx().currentTime - base; cyc = 'P' + key;
-      } else { bt = bout; var el = (now - t0) / 1000; tt = el % LOOP; cyc = Math.floor(el / LOOP); }
-      var sway = Math.sin(((now - t0) / 1000) * 1.3) * 1.2;
-      var pa = bt.pose('A', tt), pb = bt.pose('B', tt);
-      var a_ = figure(m3, A0 + sway, pa, 1, vis), b_ = figure(m3, B0 + sway, pb, -1, vis);
-      bt.hits.forEach(function (e, k) {
-        var kk = cyc + ':' + k;
-        if (tt >= e[0] && tt < e[0] + 0.25 && !fired[kk]) {
-          fired[kk] = 1;
-          var big = e[1] === 'clash', pt = e[1] === 'air' ? a_.tip : meet(a_, b_);
-          if (e[1] !== 'air') glints.push({ x: pt.x, y: pt.y, t: 0, life: big ? 0.6 : e[1] === 'bind' ? 0.5 : 0.25,
-                                            r: (big ? (pro ? 5.2 : 4.2) : 2.4) * Math.max(0.8, m3.c), a: (pro ? 1 : e[2]) * vis });
-          if (pro) (window.RJ_DUEL_LOG = window.RJ_DUEL_LOG || []).push({ clash: e[0], drawn: tt });
-          else hear(e[1], e[2]);
-        }
-      });
+      var fz = duel(m3, now, vis);
       /* between contacts, a tip turning in the sun now and then */
-      if (Math.random() < 0.012 * vis) { var tp = Math.random() < 0.5 ? a_.tip : b_.tip; glints.push({ x: tp.x, y: tp.y, t: 0, life: 0.14, r: 1.6 * Math.max(0.8, m3.c), a: 0.7 * vis }); }
+      if (Math.random() < 0.012 * vis) { var tp = Math.random() < 0.5 ? fz.a.tip : fz.b.tip; glints.push({ x: tp.x, y: tp.y, t: 0, life: 0.14, r: 1.6 * Math.max(0.8, m3.c), a: 0.7 * vis }); }
     }
     glints = glints.filter(function (q) {
       q.t += dt; if (q.t > q.life) return false;
