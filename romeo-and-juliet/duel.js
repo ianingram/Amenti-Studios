@@ -78,7 +78,7 @@
   var glints = [];
   var SND = 'https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/sound/rj-game-';
   var KIND = { clash: ['clash-0', 'clash-1', 'clash-2'], parry: ['parry-0', 'parry-1', 'parry-2'], beat: ['beat-0', 'beat-1', 'beat-2'],
-               bind: ['bind'], air: ['thrust', 'whip-fast-1'] };
+               bind: ['bind'], air: ['thrust', 'whip-fast-1'], touch: ['parry-0', 'parry-1', 'parry-2'] };
   var BUFS = {};
   function loadSounds(ctx) {
     if (loadSounds.done) return; loadSounds.done = true;
@@ -95,7 +95,7 @@
     var src = ctx.createBufferSource(), gn = ctx.createGain(), lp = ctx.createBiquadFilter(), t = ctx.currentTime;
     src.buffer = buf; src.playbackRate.value = 0.88 + Math.random() * 0.28;     /* no two meetings of steel alike */
     lp.type = 'lowpass'; lp.frequency.value = 3800;                             /* far off, across the water */
-    var g = 0.2 * strength, hold = kind === 'bind' ? 0.35 : 0.06, tail = kind === 'air' ? 0.12 : 0.035;
+    var g = 0.2 * strength, hold = kind === 'bind' ? 0.35 : kind === 'touch' ? 0.03 : 0.06, tail = kind === 'air' ? 0.12 : kind === 'touch' ? 0.02 : 0.035;
     gn.gain.setValueAtTime(g, t); gn.gain.setValueAtTime(g, t + hold);
     gn.gain.setTargetAtTime(0.0001, t + hold, tail);                            /* cut short: the clash, not the ring */
     src.connect(lp); lp.connect(gn); gn.connect(ctx.destination); src.start(t); src.stop(t + hold + tail * 8);
@@ -127,7 +127,7 @@
     var list = KIND[kind] || KIND.clash, buf = BUFS[list[Math.floor(Math.random() * list.length)]]; if (!buf || strength <= 0) return;
     var src = ctx.createBufferSource(), gn = ctx.createGain(), lp = ctx.createBiquadFilter(), t = Math.max(ctx.currentTime, when);
     src.buffer = buf; src.playbackRate.value = 0.88 + Math.random() * 0.28; lp.type = 'lowpass'; lp.frequency.value = 3800;
-    var g = 0.2 * strength, hold = kind === 'bind' ? 0.3 : 0.05, tail = kind === 'air' ? 0.1 : 0.03;
+    var g = 0.2 * strength, hold = kind === 'bind' ? 0.3 : kind === 'touch' ? 0.03 : 0.05, tail = kind === 'air' ? 0.1 : kind === 'touch' ? 0.02 : 0.03;
     gn.gain.setValueAtTime(0, 0); gn.gain.setValueAtTime(g, t); gn.gain.setValueAtTime(g, t + hold); gn.gain.setTargetAtTime(0.0001, t + hold, tail);
     src.connect(lp); lp.connect(gn); gn.connect(ctx.destination); src.start(t); src.stop(t + hold + tail * 8);
   }
@@ -141,6 +141,7 @@
     else if (k === 'beat') { snare(ctx, one(PP), when, lvl); snare(ctx, 'march-ppp-2', when + e16, lvl); }
     else if (k === 'bind') { for (var i = 0; i < 4; i++) snare(ctx, i % 2 ? 'march-ppp-1' : 'march-ppp-2', when + i * e16, lvl * (1 - i * 0.12)); }
     else if (k === 'air') snare(ctx, 'march-click-1', when, lvl);
+    else if (k === 'touch') { if (Math.random() < 0.45) snare(ctx, Math.random() < 0.5 ? 'march-ppp-1' : 'march-ppp-2', when, lvl * 0.9); }
     else { snare(ctx, 'march-mp-1', when, lvl); snare(ctx, one(PP), when + e16, lvl); }
   }
   function quantize(b, t0, h0, fixed) {                                     /* put an exchange's contacts on the 8ths */
@@ -257,6 +258,9 @@
     voidBack: function (b, w, t) {                                         /* the body swayed back out of the point's way */
       var x0 = b.cx[w], x1 = Math.max(LO, Math.min(HI, x0 - FW[w] * 2.5)); b.cx[w] = x1;
       b.key(w, t - 0.12, { lb: 0, x: x0 }); b.key(w, t, { lb: -0.55, cr: 0.55, x: x1, ra: 1 }); b.key(w, t + 0.4, { lb: 0, cr: 0.35 }); },
+    touch: function (b, w, t) {                                            /* a light crossing: feeling his blade, a tap aside */
+      var o = other(w); b.key(w, t - 0.09, { aa: 0.22, ea: 0.33, ba: 0.42 }); b.key(w, t, { aa: 0.3, ea: 0.3, ba: 0.66 }); b.key(w, t + 0.15, { aa: 0.2, ea: 0.35, ba: 0.44 });
+      b.key(o, t + 0.02, { ba: 0.28, aa: 0.16 }); b.key(o, t + 0.17, { ba: 0.42, aa: 0.2 }); },
     beat: function (b, w, t, strong) { V.guard(b, w, t - 0.12); b.key(w, t, { aa: 0.45, ea: 0.3, ba: strong ? 1.1 : 0.82 }); V.guard(b, w, t + 0.22); },
     flung: function (b, w, t) {                                            /* his blade knocked away high */
       b.key(w, t + 0.04, { aa: 1.35, ea: 0.95, ba: 2.3, ra: 1, lb: -0.18 }); V.guard(b, w, t + 0.6); },
@@ -336,12 +340,25 @@
       V.hop(b, Y, t + 0.12, 4.5); t += 0.5; V.thrust(b, X, t, true, 1.0); V.parry(b, Y, t + 0.02, 'high'); b.hit(t + 0.02, 'parry', 0.7);
       return { end: t + 0.7, m: m };
     },
+    touch: function (b, X, t) {                                            /* blades crossed lightly in time, a step now and then */
+      var Y = other(X); t = into(b, X, t, rnd(19.5, 21.5)) + 0.1; var n = 3 + Math.floor(R() * 5), gap = grid ? grid.e8 * (R() < 0.6 ? 2 : 1) : rnd(0.3, 0.45), m = t;
+      for (var i = 0; i < n; i++) {
+        V.touch(b, R() < 0.5 ? X : Y, t); b.hit(t, 'touch', 0.3);
+        if (R() < 0.25 && i < n - 1) { var w = R() < 0.5 ? X : Y; V.step(b, w, t + 0.05, R() < 0.5 ? 1.5 : -1.5, Math.min(0.3, gap * 0.8)); }
+        t += gap;
+      }
+      return { end: t + 0.15, m: m };
+    },
     circle: function (b, X, t, dur) {                                      /* measure: footwork, guard changes, no steel */
       var Y = other(X), end = t + (dur || rnd(1.0, 2.2)), tt = t;
       while (tt < end - 0.45) {
         var w = R() < 0.5 ? X : Y, d = rnd(0.3, 0.45), dist = b.cx.B - b.cx.A;
         var dx = dist < 22 ? -rnd(2, 4) : dist > 32 ? rnd(2, 4) : rnd(-3, 3);
         if (tt + d > end) break;
+        if (grid && dist <= 25 && tt + 0.9 < end && R() < 0.5) {             /* in measure: two light crossings in time */
+          V.touch(b, w, tt + 0.1); b.hit(tt + 0.1, 'touch', 0.28); V.touch(b, other(w), tt + 0.1 + grid.e8 * 2); b.hit(tt + 0.1 + grid.e8 * 2, 'touch', 0.28);
+          tt += 0.25 + grid.e8 * 2 + rnd(0.05, 0.2); continue;
+        }
         V.step(b, w, tt, dx, d); if (R() < 0.35) V.guard(b, w, tt + d * 0.5, pick(GUARDS));
         tt += d + rnd(0.05, 0.3);
       }
@@ -353,7 +370,8 @@
       return { end: t + 2.2, m: t };
     }
   };
-  var FREE = [['riposte', 5], ['feint', 2], ['bind', 3], ['under', 3], ['press', 3], ['corps', 1.5], ['disarm', 1.5], ['circle', 2.5], ['rest', 0.7]];
+  var FREE = [['riposte', 5], ['feint', 2], ['bind', 3], ['under', 3], ['press', 3], ['corps', 1.5], ['disarm', 1.5], ['circle', 2.5], ['rest', 0.7], ['touch', 2.5]];
+  var FREE_PRO = [['riposte', 4], ['feint', 1.5], ['bind', 2], ['under', 2], ['press', 2.5], ['corps', 1], ['disarm', 1], ['circle', 1.5], ['touch', 6]];
   var BIG = ['bind', 'corps', 'disarm', 'riposte'];
   function choose(list) { var s = 0, i; for (i = 0; i < list.length; i++) s += list[i][1]; var r = R() * s;
     for (i = 0; i < list.length; i++) { r -= list[i][1]; if (r <= 0) return list[i][0]; } return list[0][0]; }
@@ -385,7 +403,7 @@
         }
         musts = musts.filter(function (c) { return c !== next; });          /* too close to make: let it pass */
       }
-      var nm = choose(FREE);
+      var nm = choose(grid ? FREE_PRO : FREE);
       if (nm === 'rest' && t - lastSalute < 25) nm = 'circle';
       if (nm === 'rest') lastSalute = t;
       var s2 = bout.snap(), h2 = bout.hits.length, r2 = EX[nm](bout, X, t);
@@ -487,8 +505,8 @@
       if (T >= h.t && T < h.t + 0.25 && !fired[h.id]) {
         fired[h.id] = 1;
         var pt = h.kind === 'air' ? null : meet(a_, b_);
-        if (pt) glints.push({ x: pt.x, y: pt.y, t: 0, life: h.big ? 0.65 : h.kind === 'bind' ? 0.5 : h.kind === 'clash' ? 0.45 : 0.24,
-                              r: (h.must ? 5.4 : h.kind === 'clash' ? 4.0 : 2.3) * Math.max(0.8, m3.c), a: (pro && !h.must ? 0.55 : Math.min(1, h.s + 0.2)) * vis });
+        if (pt) glints.push({ x: pt.x, y: pt.y, t: 0, life: h.big ? 0.65 : h.kind === 'bind' ? 0.5 : h.kind === 'clash' ? 0.45 : h.kind === 'touch' ? 0.16 : 0.24,
+                              r: (h.must ? 5.4 : h.kind === 'clash' ? 4.0 : h.kind === 'touch' ? 1.5 : 2.3) * Math.max(0.8, m3.c), a: (pro && !h.must ? 0.55 : Math.min(1, h.s + 0.2)) * vis });
         if (h.must) (window.RJ_DUEL_LOG = window.RJ_DUEL_LOG || []).push({ at: h.t, drawn: T });
         if (!pro) hear(h.kind, h.s);
       }
