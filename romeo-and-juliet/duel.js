@@ -1,4 +1,4 @@
-/* Amenti-Studios/romeo-and-juliet/duel.js · 2026-10-05 22:00 UTC
+/* Amenti-Studios/romeo-and-juliet/duel.js · 2026-10-05 22:00 UTC · fencing rewritten 2026-12-20
    ===========================================================================
    THE DUEL ON THE BRIDGE, AND THE RIVER'S GLITTER.
 
@@ -65,53 +65,158 @@
   }
 
   /* ── the duel ───────────────────────────────────────────────────────────── */
-  var DECK = 403, A0 = 768, B0 = 796, HT = 11;          /* the bridge's walk, the two men, their height in image px */
-  var t0 = performance.now(), clashes = [], nextClash = 0, glints = [];
-  var BUFS = {}, wanted = ['sword-parry', 'sword-clash', 'sword-beat'];
+  /* 20 Dec 2026 (Ian: "they are just puppets going back and forth… add some parries and blocks, thrusts — we have the
+     sword academy"). Each man now has a body that fences: a stance that widens and lunges, a sword arm and a blade that
+     move apart (so a parry turns the blade up, a block lifts it over the head), a rear arm for balance, footwork in and out
+     of measure. The bout is written as phrases — a beat and a thrust parried high, the riposte parried low, a cut caught
+     on a hanging block and bound, a thrust that falls short as the other steps back, a flurry — and every contact is a
+     star where the two blades actually cross, heard with the sword academy's recorded steel (cut short so nothing rings). */
+  var DECK = 403, A0 = 768, B0 = 796, HT = 11, BL = 9;  /* the bridge's walk, the two men, their height and blade in image px */
+  var t0 = performance.now(), glints = [], fired = {};
+  var SND = 'https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/sound/rj-game-';
+  var KIND = { clash: ['clash-0', 'clash-1', 'clash-2'], parry: ['parry-0', 'parry-1', 'parry-2'], beat: ['beat-0', 'beat-1', 'beat-2'],
+               bind: ['bind'], air: ['thrust', 'whip-fast-1'] };
+  var BUFS = {};
   function loadSounds(ctx) {
     if (loadSounds.done) return; loadSounds.done = true;
-    wanted.forEach(function (n) {
-      fetch('https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/sound/' + n + '.mp3')
-        .then(function (r) { return r.arrayBuffer(); }).then(function (b) { return ctx.decodeAudioData(b); })
+    Object.keys(KIND).forEach(function (k) { KIND[k].forEach(function (n) {
+      fetch(SND + n + '-v1.mp3').then(function (r) { return r.arrayBuffer(); }).then(function (b) { return ctx.decodeAudioData(b); })
         .then(function (buf) { BUFS[n] = buf; })['catch'](function () {});
-    });
+    }); });
   }
   function hear(kind, strength) {
     var B = window.RJ_BED; if (!B || !B.on()) return;
     if (B.prologue && B.prologue()) return;                                     /* the sonnet has the air */
     var ctx = B.ctx(); if (!ctx) return; loadSounds(ctx);
-    var buf = BUFS[kind]; if (!buf) return;
-    var src = ctx.createBufferSource(), gn = ctx.createGain(), lp = ctx.createBiquadFilter();
-    src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 3800;          /* far off, across the water */
-    gn.gain.value = 0.16 * strength;
-    src.connect(lp); lp.connect(gn); gn.connect(ctx.destination); src.start();
+    var list = KIND[kind] || KIND.clash, buf = BUFS[list[Math.floor(Math.random() * list.length)]]; if (!buf) return;
+    var src = ctx.createBufferSource(), gn = ctx.createGain(), lp = ctx.createBiquadFilter(), t = ctx.currentTime;
+    src.buffer = buf; src.playbackRate.value = 0.9 + Math.random() * 0.25;      /* no two meetings of steel alike */
+    lp.type = 'lowpass'; lp.frequency.value = 3800;                             /* far off, across the water */
+    var g = 0.2 * strength, hold = kind === 'bind' ? 0.35 : 0.06, tail = kind === 'air' ? 0.12 : 0.035;
+    gn.gain.setValueAtTime(g, t); gn.gain.setValueAtTime(g, t + hold);
+    gn.gain.setTargetAtTime(0.0001, t + hold, tail);                            /* cut short: the clash, not the ring */
+    src.connect(lp); lp.connect(gn); gn.connect(ctx.destination); src.start(t); src.stop(t + hold + tail * 8);
   }
-  /* a phrase of fencing: advance, engage, a run of parries, a broad blow, break — then again */
-  var PHRASE = [
-    [0.0, 'beat', 0.6], [0.55, 'parry', 0.5], [0.85, 'parry', 0.55], [1.6, 'clash', 1.0],
-    [2.9, 'parry', 0.5], [3.15, 'parry', 0.6], [3.4, 'beat', 0.7], [4.6, 'clash', 0.9], [6.8, 'parry', 0.45], [7.3, 'clash', 1.0]
-  ];
-  var LOOP = 11.5;
-  function figure(m, x, lean, armA, swordLen, alpha, facing) {
-    var c = m.c, X = m.x(x), Yf = m.y(DECK), h = HT * c;
+
+  /* poses: x (step from home, image px, + toward the other man), st (stance width), lg (lunge), cr (crouch),
+     aa (sword arm, radians above level), ba (blade, radians above level), ra (rear arm: 1 raised, 0 thrown back) */
+  var GUARD = { x: 0, st: 1, lg: 0, cr: 0.35, aa: 0.3, ba: 0.45, ra: 1 };
+  var FIELDS = Object.keys(GUARD);
+  function Bout() { this.A = {}; this.B = {}; this.cx = { A: 0, B: 0 }; this.hits = []; var me = this;
+    FIELDS.forEach(function (f) { me.A[f] = [[0, GUARD[f]]]; me.B[f] = [[0, GUARD[f]]]; }); }
+  Bout.prototype.key = function (w, t, o) {
+    var tr = this[w]; for (var f in o) { var a = tr[f]; while (a.length && a[a.length - 1][0] > t) a.pop(); a.push([t, o[f]]); } };
+  Bout.prototype.guard = function (w, t) { var o = {}; for (var f in GUARD) if (f !== 'x') o[f] = GUARD[f]; this.key(w, t, o); };
+  Bout.prototype.hold = function (w, t) { var o = {}, me = this; FIELDS.forEach(function (f) { o[f] = me.val(w, f, t); }); this.key(w, t, o); };
+  Bout.prototype.step = function (w, t, dx, d) {                     /* footwork: a bob down and up, the feet travel */
+    var x0 = this.cx[w]; this.cx[w] += dx;
+    this.key(w, t, { x: x0, cr: 0.35 }); this.key(w, t + d * 0.5, { cr: 0.5 }); this.key(w, t + d, { x: this.cx[w], cr: 0.35 }); };
+  Bout.prototype.thrust = function (w, t, reach) {                   /* chamber, lunge (the hit lands at t), recover */
+    this.guard(w, t - 0.32); this.key(w, t - 0.14, { aa: 0.12, ba: 0.12, lg: 0.05, ra: 1 });
+    this.key(w, t, { lg: reach || 1, aa: 0.04, ba: 0.02, cr: 0.6, ra: 0 });
+    this.key(w, t + 0.22, { lg: (reach || 1) * 0.9 }); this.guard(w, t + 0.55); this.key(w, t + 0.55, { lg: 0 }); };
+  Bout.prototype.parry = function (w, t, high) {                     /* the blade swept up (or down) across the line */
+    this.guard(w, t - 0.16);
+    this.key(w, t, high ? { aa: 0.8, ba: 1.4, cr: 0.45 } : { aa: -0.08, ba: -0.95, cr: 0.5 });
+    this.key(w, t + 0.18, high ? { aa: 0.75, ba: 1.3 } : { aa: -0.05, ba: -0.85 }); this.guard(w, t + 0.45); };
+  Bout.prototype.cut = function (w, t) {                             /* wound up over the head, brought down at t */
+    this.guard(w, t - 0.55); this.key(w, t - 0.2, { aa: 1.55, ba: 2.35, cr: 0.3, ra: 1 });
+    this.key(w, t, { aa: 0.35, ba: 0.05, lg: 0.45, cr: 0.5, ra: 0.4 }); this.guard(w, t + 0.5); this.key(w, t + 0.5, { lg: 0 }); };
+  Bout.prototype.block = function (w, t) {                           /* the hanging guard: blade lifted across over the head */
+    this.guard(w, t - 0.2); this.key(w, t - 0.02, { aa: 1.2, ba: 2.9, cr: 0.55 }); this.key(w, t + 0.2, { aa: 1.15, ba: 2.85 }); this.guard(w, t + 0.5); };
+  Bout.prototype.beat = function (w, t) {
+    this.guard(w, t - 0.12); this.key(w, t, { aa: 0.42, ba: 0.85 }); this.guard(w, t + 0.2); };
+  Bout.prototype.bind = function (t, d) {                            /* blades held together, pressed, then thrown off */
+    this.key('A', t, { aa: 0.5, ba: 0.95, cr: 0.5 }); this.key('B', t, { aa: 0.5, ba: 0.95, cr: 0.5 });
+    this.key('A', t + d, { aa: 0.6, ba: 1.05 }); this.key('B', t + d, { aa: 0.42, ba: 0.85 });
+    this.guard('A', t + d + 0.25); this.guard('B', t + d + 0.25); };
+  Bout.prototype.hit = function (t, kind, s) { this.hits.push([t, kind, s]); };
+  function ease(u) { return u * u * (3 - 2 * u); }
+  Bout.prototype.val = function (w, f, t) {
+    var a = this[w][f], i = 0; while (i < a.length - 1 && a[i + 1][0] <= t) i++;
+    if (i >= a.length - 1) return a[a.length - 1][1];
+    var p = a[i], q = a[i + 1], u = (t - p[0]) / Math.max(1e-6, q[0] - p[0]);
+    return p[1] + (q[1] - p[1]) * ease(Math.min(1, Math.max(0, u)));
+  };
+  Bout.prototype.pose = function (w, t) { var o = {}, me = this; FIELDS.forEach(function (f) { o[f] = me.val(w, f, t); }); return o; };
+
+  /* the bout on its own, looped (12.4 s) */
+  var LOOP = 12.4, bout = new Bout();
+  (function (b) {
+    b.step('A', 0.4, 3, 0.4); b.step('B', 0.55, -2, 0.4);                         /* A comes into measure, B gives a little */
+    b.beat('A', 1.2); b.hit(1.2, 'beat', 0.55);                                   /* a beat on his blade… */
+    b.thrust('A', 1.55); b.parry('B', 1.55, true); b.hit(1.55, 'parry', 0.75);     /* …the thrust, parried high */
+    b.thrust('B', 1.98, 0.85); b.parry('A', 1.98, false); b.hit(1.98, 'parry', 0.65);   /* the riposte, parried low */
+    b.step('A', 2.55, -3, 0.45); b.step('B', 2.75, -2, 0.4); b.step('B', 3.2, -2, 0.35);  /* apart; B presses */
+    b.cut('B', 3.95); b.block('A', 3.95); b.hit(3.95, 'clash', 1.0);              /* a cut caught on the hanging guard */
+    b.bind(4.08, 0.4); b.hit(4.1, 'bind', 0.45);                                  /* bound, pressed, thrown off */
+    b.thrust('A', 5.05, 0.9); b.step('B', 4.75, 5, 0.3); b.hit(5.05, 'air', 0.5);  /* a thrust that falls short: B is out of measure */
+    b.step('A', 5.8, 2, 0.45); b.step('B', 6.0, -3, 0.45);                        /* they circle back in */
+    b.thrust('B', 6.85); b.parry('A', 6.85, true); b.hit(6.85, 'parry', 0.75);
+    b.cut('A', 7.3); b.block('B', 7.3); b.hit(7.3, 'clash', 0.9);                 /* the riposte a cut, blocked */
+    b.thrust('A', 7.85, 0.9); b.parry('B', 7.85, false); b.hit(7.85, 'parry', 0.55);   /* a flurry */
+    b.thrust('B', 8.2, 0.9); b.parry('A', 8.2, true); b.hit(8.2, 'parry', 0.6);
+    b.cut('A', 8.7); b.block('B', 8.7); b.hit(8.7, 'clash', 1.0);
+    b.step('A', 9.3, -b.cx.A, 0.6); b.step('B', 9.45, -b.cx.B, 0.6);               /* they break, back to their ground */
+    b.guard('A', 10.2); b.guard('B', 10.2); b.hold('A', LOOP); b.hold('B', LOOP);
+  })(bout);
+
+  /* with the Prologue: footwork and feints in silence, and on each of its clashes a cut and a block landing on the sound */
+  var proBout = null, proFor = null;
+  function makePro(cl) {
+    var b = new Bout(), prev = 0;
+    cl.forEach(function (c, k) {
+      var A = k % 2 ? 'B' : 'A', D = k % 2 ? 'A' : 'B';
+      if (c - prev > 5) {                                                         /* the space between: circle, a feint, back */
+        var m = prev + (c - prev) * 0.3;
+        b.step(A, m, 3, 0.5); b.step(D, m + 0.2, -2, 0.5);
+        b.thrust(D, m + 1.6, 0.6); b.step(A, m + 1.3, -2, 0.35);                 /* a feint that falls short (no steel meets) */
+        b.step(D, m + 2.6, 2, 0.5); b.step(A, c - 1.6, 1, 0.4);
+      }
+      b.cut(A, c); b.block(D, c); b.hit(c, 'clash', 1);                           /* lands on the clash you hear */
+      b.bind(c + 0.12, 0.45);
+      b.step('A', c + 1.0, -b.cx.A, 0.6); b.step('B', c + 1.1, -b.cx.B, 0.6);
+      prev = c + 1.8;
+    });
+    return b;
+  }
+
+  function figure(m, home, p, facing, alpha) {
+    var c = m.c, h = HT * c, X = m.x(home + facing * p.x), Yf = m.y(DECK), f = facing;
+    var bk = { x: X - f * h * 0.22 * p.st, y: Yf }, fr = { x: X + f * h * (0.22 * p.st + 0.62 * p.lg), y: Yf };
+    var hip = { x: X + f * h * (0.04 + 0.3 * p.lg), y: Yf - h * (0.5 - 0.1 * p.cr - 0.12 * p.lg) };
+    var lean = 0.12 + 0.45 * p.lg;
+    var nk = { x: hip.x + f * h * 0.36 * lean, y: hip.y - h * 0.36 * (1 - lean * 0.35) };
+    var sh = { x: nk.x, y: nk.y + h * 0.06 };
+    var hand = { x: sh.x + f * Math.cos(p.aa) * h * 0.42, y: sh.y - Math.sin(p.aa) * h * 0.42 };
+    var tip = { x: hand.x + f * Math.cos(p.ba) * BL * c, y: hand.y - Math.sin(p.ba) * BL * c };
+    var rr = { x: sh.x - f * h * (0.12 + 0.2 * (1 - p.ra)), y: sh.y - h * (0.26 * p.ra - 0.06 * (1 - p.ra)) };   /* rear hand */
     g.save(); g.globalAlpha = alpha * 0.85; g.filter = 'blur(0.35px)';                       /* softened into the morning haze */
-    g.fillStyle = 'rgba(38,30,27,.9)'; g.strokeStyle = 'rgba(38,30,27,.9)';
-    g.lineCap = 'round';
-    var hip = { x: X + lean * h * 0.18, y: Yf - h * 0.5 };
-    var neck = { x: hip.x + lean * h * 0.22 * facing, y: Yf - h * 0.86 };
-    g.lineWidth = Math.max(1, h * 0.13);
-    g.beginPath(); g.moveTo(X - facing * h * 0.18, Yf); g.lineTo(hip.x, hip.y); g.lineTo(X + facing * h * 0.3, Yf); g.stroke();   /* the stance */
+    g.strokeStyle = 'rgba(38,30,27,.9)'; g.fillStyle = 'rgba(38,30,27,.9)'; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.lineWidth = Math.max(1, h * 0.12);
+    var kf = { x: (hip.x + fr.x) / 2 + f * h * 0.05, y: (hip.y + Yf) / 2 - h * 0.03 }, kb = { x: (hip.x + bk.x) / 2 - f * h * 0.02, y: (hip.y + Yf) / 2 };
+    g.beginPath(); g.moveTo(bk.x, bk.y); g.lineTo(kb.x, kb.y); g.lineTo(hip.x, hip.y); g.lineTo(kf.x, kf.y); g.lineTo(fr.x, fr.y); g.stroke();   /* the legs */
     g.lineWidth = Math.max(1.2, h * 0.17);
-    g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(neck.x, neck.y); g.stroke();                                             /* the body */
-    g.beginPath(); g.arc(neck.x + facing * h * 0.02, neck.y - h * 0.11, Math.max(1, h * 0.1), 0, 6.283); g.fill();           /* the head */
-    var hand = { x: neck.x + facing * Math.cos(armA) * h * 0.42, y: neck.y + h * 0.08 - Math.sin(armA) * h * 0.42 };
+    g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(nk.x, nk.y); g.stroke();                                               /* the body */
+    g.beginPath(); g.arc(nk.x + f * h * 0.02, nk.y - h * 0.11, Math.max(1, h * 0.1), 0, 6.283); g.fill();                 /* the head */
+    g.lineWidth = Math.max(0.8, h * 0.08);
+    g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(rr.x, rr.y); g.stroke();                                                  /* the rear arm */
     g.lineWidth = Math.max(0.8, h * 0.09);
-    g.beginPath(); g.moveTo(neck.x, neck.y + h * 0.08); g.lineTo(hand.x, hand.y); g.stroke();                                /* the sword arm */
-    var tip = { x: hand.x + facing * Math.cos(armA) * swordLen * c, y: hand.y - Math.sin(armA) * swordLen * c };
-    g.strokeStyle = 'rgba(210,200,190,.55)'; g.lineWidth = Math.max(0.6, h * 0.035);
+    g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(hand.x, hand.y); g.stroke();                                              /* the sword arm */
+    g.strokeStyle = 'rgba(214,204,194,.62)'; g.lineWidth = Math.max(0.6, h * 0.035);
     g.beginPath(); g.moveTo(hand.x, hand.y); g.lineTo(tip.x, tip.y); g.stroke();                                           /* the blade */
     g.restore();
-    return tip;
+    return { hand: hand, tip: tip };
+  }
+  function meet(a, b) {                                   /* where the two blades come closest: the point of contact */
+    var best = null;
+    for (var i = 0; i <= 8; i++) for (var j = 0; j <= 8; j++) {
+      var p = { x: a.hand.x + (a.tip.x - a.hand.x) * i / 8, y: a.hand.y + (a.tip.y - a.hand.y) * i / 8 };
+      var q = { x: b.hand.x + (b.tip.x - b.hand.x) * j / 8, y: b.hand.y + (b.tip.y - b.hand.y) * j / 8 };
+      var d = (p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y);
+      if (!best || d < best.d) best = { d: d, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    }
+    return best;
   }
   function star(x, y, r, a) {
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -141,38 +246,32 @@
     });
     /* the duel, once the sunrise is showing */
     var vis = Math.max(0, (op[2] - 0.35) / 0.65);
-    var B = window.RJ_BED, pro = B && B.prologue && B.prologue(), ac = pro ? B.ctx().currentTime : 0;
+    var B = window.RJ_BED, pro = B && B.prologue && B.prologue();
     if (pro) vis = Math.max(vis, 0.85);                                          /* the sonnet calls them out early if need be */
     if (vis > 0) {
-      var tt = ((now - t0) / 1000) % LOOP, sway = Math.sin(tt * 1.3) * 3;
-      var ph = pro ? null : PHRASE.filter(function (e) { return Math.abs(e[0] - tt) < 0.35; })[0];
-      var near = ph ? 1 - Math.abs(ph[0] - tt) / 0.35 : 0;                     /* how close to a contact */
-      if (pro) {                                                               /* the Prologue's swords: wind up over a beat, land on the clash */
-        B.clashes().forEach(function (c) { var d = c - ac; if (d > -0.4 && d < 0.8) near = Math.max(near, d > 0 ? 1 - d / 0.8 : 1 + d / 0.4); });
-        tt = ac;                                                               /* their circling follows the sonnet's clock */
-      }
-      var aX = A0 + sway + near * 4, bX = B0 + sway - near * 3;
-      var aA = 0.35 + near * 0.35 + Math.sin(tt * 3.1) * 0.15, bA = 0.3 + near * 0.4 + Math.cos(tt * 2.7) * 0.15;
-      var tipA = figure(m3, aX, 0.5 + near * 0.8, aA, 9, vis, 1);
-      var tipB = figure(m3, bX, 0.4 + near * 0.6, bA, 9, vis, -1);
-      /* the Prologue's clashes: a big star at the instant each is heard */
-      if (pro) B.clashes().forEach(function (c, k) {
-        var key = 'P' + Math.round(c * 10) + ':' + k;
-        if (ac >= c && ac < c + 0.5 && !clashes[key]) { clashes[key] = 1;            /* once, on the first frame at or after the clash */
-          (window.RJ_DUEL_LOG = window.RJ_DUEL_LOG || []).push({ clash: c, drawn: ac });      /* a probe can ask when each star was drawn */
-          glints.push({ x: (tipA.x + tipB.x) / 2, y: (tipA.y + tipB.y) / 2, t: 0, life: 0.7, r: 5.2 * Math.max(0.8, m3.c), a: 1 }); }
-      });
-      /* contacts: a star where the blades meet, and the sound of it */
-      if (!pro) PHRASE.forEach(function (e, k) {
-        var key = Math.floor((now - t0) / 1000 / LOOP) + ':' + k;
-        if (tt >= e[0] && tt < e[0] + 0.06 && !clashes[key]) {
-          clashes[key] = 1;
-          glints.push({ x: (tipA.x + tipB.x) / 2, y: (tipA.y + tipB.y) / 2, t: 0, life: e[1] === 'clash' ? 0.5 : 0.22, r: (e[1] === 'clash' ? 4.2 : 2.4) * Math.max(0.8, m3.c), a: e[2] * vis });
-          hear(e[1] === 'clash' ? 'sword-clash' : e[1] === 'beat' ? 'sword-beat' : 'sword-parry', e[2]);
+      var bt, tt, cyc;
+      if (pro) {                                                               /* the sonnet's clock */
+        var cl = B.clashes(), base = B.start ? B.start() : cl[0] - 5 * (4 * 60 / 76) - 3 * 60 / 76;   /* the first clash is beat 4 of bar 6 */
+        var key = base.toFixed(3);
+        if (proFor !== key) { proFor = key; proBout = makePro(cl.map(function (c) { return c - base; })); }
+        bt = proBout; tt = B.ctx().currentTime - base; cyc = 'P' + key;
+      } else { bt = bout; var el = (now - t0) / 1000; tt = el % LOOP; cyc = Math.floor(el / LOOP); }
+      var sway = Math.sin(((now - t0) / 1000) * 1.3) * 1.2;
+      var pa = bt.pose('A', tt), pb = bt.pose('B', tt);
+      var a_ = figure(m3, A0 + sway, pa, 1, vis), b_ = figure(m3, B0 + sway, pb, -1, vis);
+      bt.hits.forEach(function (e, k) {
+        var kk = cyc + ':' + k;
+        if (tt >= e[0] && tt < e[0] + 0.25 && !fired[kk]) {
+          fired[kk] = 1;
+          var big = e[1] === 'clash', pt = e[1] === 'air' ? a_.tip : meet(a_, b_);
+          if (e[1] !== 'air') glints.push({ x: pt.x, y: pt.y, t: 0, life: big ? 0.6 : e[1] === 'bind' ? 0.5 : 0.25,
+                                            r: (big ? (pro ? 5.2 : 4.2) : 2.4) * Math.max(0.8, m3.c), a: (pro ? 1 : e[2]) * vis });
+          if (pro) (window.RJ_DUEL_LOG = window.RJ_DUEL_LOG || []).push({ clash: e[0], drawn: tt });
+          else hear(e[1], e[2]);
         }
       });
       /* between contacts, a tip turning in the sun now and then */
-      if (Math.random() < 0.012 * vis) { var tp = Math.random() < 0.5 ? tipA : tipB; glints.push({ x: tp.x, y: tp.y, t: 0, life: 0.14, r: 1.6 * Math.max(0.8, m3.c), a: 0.7 * vis }); }
+      if (Math.random() < 0.012 * vis) { var tp = Math.random() < 0.5 ? a_.tip : b_.tip; glints.push({ x: tp.x, y: tp.y, t: 0, life: 0.14, r: 1.6 * Math.max(0.8, m3.c), a: 0.7 * vis }); }
     }
     glints = glints.filter(function (q) {
       q.t += dt; if (q.t > q.life) return false;

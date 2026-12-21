@@ -387,7 +387,7 @@ Promise.all([
    opened from the scenes can duck it, faded when the tab is hidden. */
 (function () {
   var BASE = 'https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/sound/';
-  var PROLOGUE = { url: BASE + 'prologue-chorus.mp3', gain: 0.95 };
+  var PROLOGUE = { url: BASE + 'prologue-chorus-v2.mp3', gain: 0.95 };   /* v2 (20 Dec): real steel, the October bell clashes taken out */
   var BED = [{ url: BASE + 'score-lovers.mp3', gain: 0.7 }, { url: BASE + 'garden-night.mp3', gain: 0.5 }];
   /* the swords in the Prologue: beat four of the bars that close each quatrain, and the couplet
      (4/4 at 76, two bars in) — the same arithmetic as build-prologue.py */
@@ -425,7 +425,8 @@ Promise.all([
       ctx: function () { return ctx; }, on: function () { return on; },
       /* the Prologue's clashes as audio-clock times, while it is playing */
       clashes: function () { return (proStart >= 0 && on) ? CLASHES.map(function (c) { return proStart + c; }) : []; },
-      prologue: function () { return proStart >= 0 && on && ctx && ctx.currentTime < proStart + 61; }
+      prologue: function () { return proStart >= 0 && on && ctx && ctx.currentTime < proStart + 61; },
+      start: function () { return proStart; }
     };
   }
   function start() {
@@ -458,6 +459,6 @@ Promise.all([
   });
 })();
 </script>
-<script src="duel.js"></script>
+<script src="duel.js?v=20261220f"></script>
 </body>
 </html>
