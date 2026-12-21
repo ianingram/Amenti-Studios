@@ -101,6 +101,68 @@
     src.connect(lp); lp.connect(gn); gn.connect(ctx.destination); src.start(t); src.stop(t + hold + tail * 8);
   }
 
+  /* the drum corps (Ian, 20 Dec: "the close blade clashes as 8th notes… put the Amenti drum corps to the test: light snare
+     16th and 8th hits on minor strikes… and then fading away as the piece ends"): under the Prologue the bout keeps the
+     sonnet's time (76 bpm) — every contact on an 8th — and the VSCO marching and side snares answer the minor strikes,
+     fading through the couplet and gone with the last chord. */
+  var CG = { 'march-ppp-1': 0.44, 'march-ppp-2': 0.69, 'march-pp-1': 0.82, 'march-pp-2': 1.7, 'march-p-1': 0.73, 'march-p-2': 0.9,
+             'march-p-3': 0.79, 'march-p-4': 1.07, 'march-mp-1': 0.85, 'march-f-1': 0.45, 'march-click-1': 0.31,
+             'side-ppp-1': 0.2, 'side-pp-1': 0.2, 'side-p-1': 0.2, 'side-mp-1': 0.31, 'side-mp-2': 0.43 };
+  var CB = {}, grid = null, sched = {};
+  function loadCorps(ctx) {
+    if (loadCorps.done) return; loadCorps.done = true;
+    Object.keys(CG).forEach(function (n) {
+      fetch('https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/sound/rj-corps-' + n + '-v1.mp3')
+        .then(function (r) { return r.arrayBuffer(); }).then(function (b) { return ctx.decodeAudioData(b); })
+        .then(function (buf) { CB[n] = buf; })['catch'](function () {});
+    });
+  }
+  function snare(ctx, n, when, lvl) {
+    var buf = CB[n]; if (!buf || lvl <= 0) return;
+    var src = ctx.createBufferSource(), gn = ctx.createGain(); src.buffer = buf; src.playbackRate.value = 0.98 + Math.random() * 0.04;
+    gn.gain.value = 1.15 * CG[n] * lvl * (0.85 + Math.random() * 0.3);
+    src.connect(gn); gn.connect(ctx.destination); src.start(Math.max(ctx.currentTime, when));
+  }
+  function steelAt(ctx, kind, strength, when) {
+    var list = KIND[kind] || KIND.clash, buf = BUFS[list[Math.floor(Math.random() * list.length)]]; if (!buf || strength <= 0) return;
+    var src = ctx.createBufferSource(), gn = ctx.createGain(), lp = ctx.createBiquadFilter(), t = Math.max(ctx.currentTime, when);
+    src.buffer = buf; src.playbackRate.value = 0.88 + Math.random() * 0.28; lp.type = 'lowpass'; lp.frequency.value = 3800;
+    var g = 0.2 * strength, hold = kind === 'bind' ? 0.3 : 0.05, tail = kind === 'air' ? 0.1 : 0.03;
+    gn.gain.setValueAtTime(0, 0); gn.gain.setValueAtTime(g, t); gn.gain.setValueAtTime(g, t + hold); gn.gain.setTargetAtTime(0.0001, t + hold, tail);
+    src.connect(lp); lp.connect(gn); gn.connect(ctx.destination); src.start(t); src.stop(t + hold + tail * 8);
+  }
+  function corpsLevel(t) { if (!grid || t < grid.g0) return 0; return Math.max(0, Math.min(1, (grid.fadeB - t) / (grid.fadeB - grid.fadeA))); }
+  function corps(ctx, h, when, lvl) {
+    var e16 = grid.e8 / 2, k = h.kind, P = ['march-p-1', 'march-p-2', 'march-p-3', 'march-p-4'], PP = ['march-pp-1', 'march-pp-2'];
+    function one(a) { return a[Math.floor(Math.random() * a.length)]; }
+    if (h.must) { snare(ctx, 'side-ppp-1', when - 0.03, lvl); snare(ctx, 'side-mp-1', when, lvl); snare(ctx, 'march-pp-1', when + e16, lvl); return; }
+    if (k === 'parry') { snare(ctx, one(P), when, lvl); if (Math.random() < 0.45) snare(ctx, 'march-ppp-1', when - e16, lvl);
+                         if (Math.random() < 0.35) snare(ctx, one(PP), when + e16, lvl); }
+    else if (k === 'beat') { snare(ctx, one(PP), when, lvl); snare(ctx, 'march-ppp-2', when + e16, lvl); }
+    else if (k === 'bind') { for (var i = 0; i < 4; i++) snare(ctx, i % 2 ? 'march-ppp-1' : 'march-ppp-2', when + i * e16, lvl * (1 - i * 0.12)); }
+    else if (k === 'air') snare(ctx, 'march-click-1', when, lvl);
+    else { snare(ctx, 'march-mp-1', when, lvl); snare(ctx, one(PP), when + e16, lvl); }
+  }
+  function quantize(b, t0, h0, fixed) {                                     /* put an exchange's contacts on the 8ths */
+    var hs = b.hits.slice(h0); if (!grid || !hs.length) return 0;
+    hs.sort(function (p, q) { return p.t - q.t; });
+    var pts = [], prev = -1e9;
+    hs.forEach(function (h) {
+      var q = (fixed !== undefined && Math.abs(h.t - fixed) < 1e-3) ? h.t : grid.g0 + Math.round((h.t - grid.g0) / grid.e8) * grid.e8;
+      if (q <= prev + 1e-4) q = prev + grid.e8;
+      pts.push([h.t, q - h.t]); h.t = q; prev = q;
+    });
+    function d(t) {
+      if (t <= pts[0][0]) return pts[0][1];
+      for (var i = 1; i < pts.length; i++) if (t <= pts[i][0]) { var u = (t - pts[i - 1][0]) / Math.max(1e-6, pts[i][0] - pts[i - 1][0]); return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u; }
+      return pts[pts.length - 1][1];
+    }
+    ['A', 'B'].forEach(function (w) { FIELDS.forEach(function (f) { var a = b.tr[w][f];
+      for (var i = 0; i < a.length; i++) if (a[i][0] >= t0 - 1e-3) a[i] = [a[i][0] + d(a[i][0]), a[i][1]];
+      a.sort(function (p, q) { return p[0] - q[0]; }); }); });
+    return pts[pts.length - 1][1];
+  }
+
   /* ── poses ──
      x  where he stands (image px)       st  stance width        lg  lunge 0–1       cr  knees bent 0–1
      lb  torso lean (+ in, − back)        hp  hop (in heights)    dk  duck 0–1
@@ -308,12 +370,17 @@
         var name = pick(BIG), s = bout.snap(), lead = EX[name](bout, X, t).m - t; bout.back(s);
         if (next - lead < t) { name = 'corps'; s = bout.snap(); lead = EX.corps(bout, X, t).m - t; bout.back(s); }
         if (next - lead >= t) {
-          var tc = next - lead - 0.6;
-          if (tc - t > 0.4) bout.end = EX.circle(bout, X, t, tc - t).end; else tc = t;
-          s = bout.snap(); var lead2 = EX[name](bout, X, tc).m - tc; bout.back(s);   /* measure again from where they now stand */
-          var r = EX[name](bout, X, Math.max(tc, next - lead2)); bout.end = r.end;
+          var tc = next - lead - 0.6, S0 = bout.snap(), lead2 = lead;
+          for (var it = 0; it < 5; it++) {                                   /* circle until they can make it exactly */
+            if (tc - t > 0.4) bout.end = EX.circle(bout, X, t, tc - t).end; else tc = t;
+            s = bout.snap(); lead2 = EX[name](bout, X, tc).m - tc; bout.back(s);   /* measure again from where they now stand */
+            if (next - lead2 >= tc - 1e-6 || tc === t) break;
+            bout.back(S0); tc = next - lead2 - 0.25;
+          }
+          var h0 = bout.hits.length, ts = Math.max(tc, next - lead2), r = EX[name](bout, X, ts);
+          bout.end = r.end + (grid && ts < grid.fadeB ? quantize(bout, ts, h0, r.m) : 0);
           musts = musts.filter(function (c) { return c !== next; });
-          bout.hits.forEach(function (h) { if (Math.abs(h.t - r.m) < 1e-3) h.big = true; });
+          bout.hits.forEach(function (h) { if (Math.abs(h.t - r.m) < 1e-3) { h.big = true; h.must = true; } });
           continue;
         }
         musts = musts.filter(function (c) { return c !== next; });          /* too close to make: let it pass */
@@ -321,9 +388,9 @@
       var nm = choose(FREE);
       if (nm === 'rest' && t - lastSalute < 25) nm = 'circle';
       if (nm === 'rest') lastSalute = t;
-      var s2 = bout.snap(), r2 = EX[nm](bout, X, t);
+      var s2 = bout.snap(), h2 = bout.hits.length, r2 = EX[nm](bout, X, t);
       if (next !== undefined && r2.end > next - 0.8) { bout.back(s2); r2 = EX.circle(bout, X, t, Math.max(0.6, Math.min(2, next - t - 6))); }
-      bout.end = r2.end;
+      bout.end = r2.end + (grid && t < grid.fadeB ? quantize(bout, t, h2) : 0);
     }
     bout.prune(now - 2);
   }
@@ -386,6 +453,7 @@
     }
     return best;
   }
+  window.RJ_DUEL = { hits: function () { return bout ? bout.hits : []; }, grid: function () { return grid; }, sched: function () { return Object.keys(sched).length; } };
   var fired = {}, prevX = { A: 0, B: 0 }, prevT = 0;
   function duel(m3, now, vis) {
     var T = now / 1000;
@@ -396,10 +464,22 @@
     if (k !== mustKey) {
       mustKey = k;
       if (cl.length) { var off = T - B.ctx().currentTime; musts = cl.map(function (c) { return c + off; }).filter(function (c) { return c > T + 1.2; });
+        var g0 = (B.start ? B.start() : cl[0] - 5 * (4 * 60 / 76) - 3 * 60 / 76) + off;
+        grid = { g0: g0, e8: 30 / 76, fadeA: g0 + 50, fadeB: g0 + 59.5 };
         bout.cut(T + 0.6); }
-      else musts = [];
+      else { musts = []; grid = null; }
     }
     plan(T);
+    if (pro && grid) {
+      var actx = B.ctx(); loadSounds(actx); loadCorps(actx);
+      bout.hits.forEach(function (h) {
+        var lead = h.t - T;
+        if (lead >= -0.02 && lead < 0.3 && !sched[h.id]) {
+          sched[h.id] = 1; var lv = corpsLevel(h.t), when = actx.currentTime + Math.max(0, lead);
+          if (lv > 0) { corps(actx, h, when, lv); if (!h.must) steelAt(actx, h.kind, h.s * 0.55 * lv, when); }
+        }
+      });
+    }
     var pa = bout.pose('A', T), pb = bout.pose('B', T), dt = Math.max(1e-3, T - prevT);
     var va = (pa.x - prevX.A) / dt, vb = (pb.x - prevX.B) / dt; prevX = { A: pa.x, B: pb.x }; prevT = T;
     var a_ = figure(m3, pa, 'A', vis, now, va), b_ = figure(m3, pb, 'B', vis, now, vb);
@@ -408,8 +488,8 @@
         fired[h.id] = 1;
         var pt = h.kind === 'air' ? null : meet(a_, b_);
         if (pt) glints.push({ x: pt.x, y: pt.y, t: 0, life: h.big ? 0.65 : h.kind === 'bind' ? 0.5 : h.kind === 'clash' ? 0.45 : 0.24,
-                              r: (h.big && pro ? 5.4 : h.kind === 'clash' ? 4.0 : 2.3) * Math.max(0.8, m3.c), a: (pro && !h.big ? 0.55 : Math.min(1, h.s + 0.2)) * vis });
-        if (pro && h.big) (window.RJ_DUEL_LOG = window.RJ_DUEL_LOG || []).push({ at: h.t, drawn: T });
+                              r: (h.must ? 5.4 : h.kind === 'clash' ? 4.0 : 2.3) * Math.max(0.8, m3.c), a: (pro && !h.must ? 0.55 : Math.min(1, h.s + 0.2)) * vis });
+        if (h.must) (window.RJ_DUEL_LOG = window.RJ_DUEL_LOG || []).push({ at: h.t, drawn: T });
         if (!pro) hear(h.kind, h.s);
       }
     });
