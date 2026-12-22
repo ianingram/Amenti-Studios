@@ -377,6 +377,24 @@ Promise.all([
 <script src="https://ianingram.github.io/Amenti-Readings/player/sound.js"></script>
 <script src="https://ianingram.github.io/Amenti-Readings/player/art.js?v=20261221a"></script>
 <script>
+/* ─── ONE SCENE INTO THE NEXT (Ian, 22 Dec 2026: "5 and 6 should not be broken up … the user should not have
+   to stop and click to continue. We just built up a major climax") ── a cue sheet that names "continue" (the
+   next sheet's path) carries straight on into it when it ends: no playbill, no click. */
+(function () {
+  var R = window.Amenti && window.Amenti.reading;
+  if (!R) return;
+  var prevEnd = R.onEnd;
+  R.onEnd = function (sheet) {
+    if (typeof prevEnd === 'function') { try { prevEnd(sheet); } catch (e) {} }
+    var next = sheet && sheet['continue'];
+    if (!next) return;
+    setTimeout(function () {
+      R.play(next).catch(function (e) { console.warn('Romeo and Juliet: could not continue into ' + next + ': ' + (e && e.message)); });
+    }, 1200);
+  };
+})();
+</script>
+<script>
 /* ─── THE SOUND: THE PROLOGUE, THEN THE LOVERS ─────────────────────────────
    Press sound and the Chorus speaks his sonnet in time over the dawn — a line
    to a bar, the kettle drum on every fourth beat, the swords on every
