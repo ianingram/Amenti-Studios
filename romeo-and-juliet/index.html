@@ -335,8 +335,10 @@ Promise.all([
   fetch(RAW+WORK+'/index.json').then(r=>r.json())
 ]).then(([cast, idx]) => {
   const roles = (cast.roles && cast.roles[WORK]) || {};
+  /* 27 Dec 2026 (Ian: "R&J is the chorus"): the band R&J plays the Chorus — the Prologue sung at the feast and the curtain call */
+  const BILL = {'chorus': ['R&J \u00b7 the band', 'the cast on stage, with William Shakespeare']};
   drawCompany(Object.keys(roles).map(k =>
-    [pretty(k), roles[k].ledger_name, (roles[k].ledger||'').split('\u00b7')[0].trim(), k]));
+    [pretty(k), (BILL[k] || [])[0] || roles[k].ledger_name, (BILL[k] || [])[1] || (roles[k].ledger||'').split('\u00b7')[0].trim(), k]));
   const ch = idx.chapters || [];
   document.getElementById('ch-sub').textContent =
     ch.length + ' scenes \u00b7 ' + ch.filter(c=>c.status==='scripted').length + ' ready to hear';
