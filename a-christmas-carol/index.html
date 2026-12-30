@@ -341,6 +341,18 @@ Promise.all([
     row.onclick = () => open(row.dataset.ep);
     row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(row.dataset.ep); } };
   });
+  /* ─── THE BOOK'S CODES (29 Dec 2026) ── the printed edition's codes open ?ch=N: go straight to that stave, on its
+     playbill, one tap from the first line. &cue=M starts there instead. */
+  const want = new URLSearchParams(location.search), goCh = Number(want.get('ch')), goCue = Number(want.get('cue'));
+  const hit = goCh && ch[goCh - 1] && [...document.querySelectorAll('.ch.on')].find(r => r.dataset.ep === ch[goCh - 1].file);
+  if (hit) {
+    const go = () => {
+      hit.scrollIntoView({ block: 'center' }); hit.click();
+      const R = window.Amenti && window.Amenti.reading;
+      if (goCue > 1 && R) { const t = setInterval(() => { if (R.state === 'reading' && R.sheet) { clearInterval(t); R.seek(goCue); } }, 250); }
+    };
+    if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+  }
   document.getElementById('note').innerHTML =
     'Dickens reads, as he did for fifteen years on tour; the principal characters are cast from the ledger.' +
     '<br>Every scene has its own room of sound, and the pictures turn on Dickens&rsquo;s own words: 234 of them across the five staves.';
