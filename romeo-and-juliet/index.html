@@ -158,7 +158,14 @@
   .as{font-size:10px;letter-spacing:.22em;color:#7d8d95;text-transform:uppercase;margin:3px 0 2px}
   .actor{font-size:16px;color:var(--gold)}
   .dialect{font-size:13px;color:var(--mist);margin-top:3px}
-  .chapters{border:1px solid var(--rule)}
+  .chapters{border:none}
+  /* 31 Dec 2026 (Ian: "each act should be a different color or even simpler divided into its own box"): one box per act,
+     a heading and a thin colour down its left side, so a garden or a cell is never mistaken for another act's */
+  .act{border:1px solid var(--rule);border-left:3px solid var(--ac);margin-bottom:18px}
+  .act:last-child{margin-bottom:0}
+  .act-h{display:flex;align-items:baseline;gap:12px;padding:11px 16px;background:#0d1116;border-bottom:1px solid var(--rule)}
+  .act-h b{font-family:var(--serif);font-weight:normal;font-size:19px;letter-spacing:.14em;color:var(--ac)}
+  .act-h span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#6c7c84}
   .ch{display:flex;gap:14px;align-items:baseline;padding:12px 16px;border-bottom:1px solid var(--rule);
     font-size:14px;background:#090c10}
   .ch:last-child{border-bottom:none}
@@ -344,12 +351,21 @@ Promise.all([
   const ch = idx.chapters || [];
   document.getElementById('ch-sub').textContent =
     ch.length + ' scenes \u00b7 ' + ch.filter(c=>c.status==='scripted').length + ' ready to hear';
-  document.getElementById('chapters').innerHTML = ch.map(c => `
+  const ACT_COL = { I: '#d9b365', II: '#d08a86', III: '#c0503f', IV: '#8c9dc0', V: '#a08cc0' };
+  const actOf = c => { const m = /\bAct\s+([IVX]+)/i.exec((c.summary || '') + ' ' + (c.document || '')); return m ? m[1].toUpperCase() : ''; };
+  const acts = [];
+  ch.forEach(c => { const a = actOf(c); if (!acts.length || acts[acts.length - 1].a !== a) acts.push({ a, rows: [] }); acts[acts.length - 1].rows.push(c); });
+  const row = c => `
     <div class="ch ${c.status==='scripted'?'on':''}" ${c.status==='scripted'?`data-ep="${esc(c.file)}" tabindex="0" role="button"`:''}>
       <div class="n">${c.n}</div>
       <div class="doc">${esc((c.document||'').split('\u00b7')[1] || c.document || '')}</div>
-      <div class="sum">${esc(c.summary||'')}</div>
+      <div class="sum">${esc((c.summary||'').replace(/\bAct\s+[IVX]+,\s*/i, ''))}</div>
       <div class="tag">${c.status==='scripted'?'ready':''}</div>
+    </div>`;
+  document.getElementById('chapters').innerHTML = acts.map(g => `
+    <div class="act" style="--ac:${ACT_COL[g.a] || 'var(--gold)'}">
+      <div class="act-h"><b>${g.a ? 'ACT ' + g.a : 'THE PLAY'}</b><span>${g.rows.length} scene${g.rows.length > 1 ? 's' : ''}</span></div>
+      ${g.rows.map(row).join('')}
     </div>`).join('');
   document.querySelectorAll('.ch.on').forEach(row=>{
     row.onclick = () => open(row.dataset.ep);
