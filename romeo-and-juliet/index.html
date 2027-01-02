@@ -134,6 +134,20 @@
   .snd .w2,.snd .w3{opacity:0;transition:opacity .4s}
   .snd.on .w2{opacity:.8}
   .snd.on .w3{opacity:.45}
+  /* 2 Jan 2027 (Ian: "update the Romeo and Juliet page with the band and video pages"): the R&J Band and its album */
+  .rjb{display:block;position:relative;border:1px solid var(--rule);aspect-ratio:16/9;max-height:620px;width:100%;
+    background:#000 url('https://amenti-media.ingram-ian.workers.dev/m/romeo-and-juliet/site/art/ep24-fa-corps-0.jpg') center/cover;
+    text-decoration:none;overflow:hidden}
+  .rjb::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.78))}
+  .rjb .cap{position:absolute;left:26px;right:26px;bottom:22px;z-index:1}
+  .rjb .t{font-family:var(--serif);font-style:italic;font-size:clamp(26px,3.4vw,46px);color:#fff;line-height:1.05}
+  .rjb .s{font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin-top:8px}
+  .rjb:hover{border-color:var(--gold)}
+  .rjl{display:flex;gap:1px;background:var(--rule);border:1px solid var(--rule);border-top:none}
+  .rjl a{flex:1;padding:16px 18px;background:#090c10;color:var(--gold);text-decoration:none;font-size:14px;letter-spacing:.08em}
+  .rjl a:hover{background:#0d1216}
+  .rjl a small{display:block;color:var(--mist);font-size:12px;letter-spacing:0;margin-top:3px}
+  @media(max-width:640px){.rjl{flex-direction:column}}
   @keyframes in{to{opacity:1}}
 
   /* ── the production (as the Dracula page) ─────────────────────────── */
@@ -252,6 +266,16 @@
     <div class="sub" id="company-sub">&hellip;</div>
     <div class="company" id="company"></div>
    </div>
+  </div>
+
+  <div class="band">The R&amp;J Band</div>
+  <div class="sub"><i>Fair Verona</i> &middot; music from Romeo and Juliet, played by the cast</div>
+  <a class="rjb" href="https://ianingram.github.io/Amenti-Readings/rhyme-studio/videos/">
+    <div class="cap"><div class="t">Fair Verona</div><div class="s">by the R&amp;J Band &middot; thirteen videos &middot; watch</div></div>
+  </a>
+  <div class="rjl">
+    <a href="https://ianingram.github.io/Amenti-Readings/rhyme-studio/videos/">The videos &rarr;<small>Six songs, the San Zeno Score Suite and six instrumentals, each painted from the play</small></a>
+    <a href="https://ianingram.github.io/Amenti-Readings/rhyme-studio/">The songbook &rarr;<small>The Rhyme Studio: the songs on their sheets, the words on the beat</small></a>
   </div>
 
   <div class="note" id="note"></div>
